@@ -1,6 +1,3 @@
-// ==========================================
-// QUẢN LÝ CHỌN VŨ KHÍ KHỞI ĐẦU & SHOP CYBERDECK
-// ==========================================
 let selectedStarter = 'shockwave';
 let selectedWeaponSlot = null;
 
@@ -16,10 +13,7 @@ function initStarterPicker() {
       <div style="font-size:11px;font-weight:900;color:#00f3ff;">${w.name}</div>
       <div style="font-size:8.5px;color:#9fb0d1;margin-top:3px;line-height:1.25;">${w.desc}</div>
     `;
-    div.onclick = () => {
-      selectedStarter = id;
-      initStarterPicker();
-    };
+    div.onclick = () => { selectedStarter = id; initStarterPicker(); };
     wrap.appendChild(div);
   });
 }
@@ -33,19 +27,28 @@ function rollShopTier(wave) {
   return r < 10 ? 0 : r < 35 ? 1 : r < 65 ? 2 : r < 88 ? 3 : 4;
 }
 
-function generateSingleOffer(wave) {
-  const isWeapon = Math.random() < 0.45;
+function calcWavePrice(baseCost, tierMult, wave) {
+  // Giá shop tăng dần theo wave (lạm phát +14%/wave + phụ phí wave)
+  const waveScale = 1 + (wave - 1) * 0.14;
+  return Math.round(baseCost * tierMult * waveScale + (wave - 1) * 2.5);
+}
+
+function generateSingleOffer(state) {
+  const wave = state.wave;
+  const maxTier = wave <= 2 ? 1 : wave <= 5 ? 2 : wave <= 8 ? 3 : 4;
+  const availMods = MODULES.filter(m => m.tier <= maxTier && (state.ownedMods[m.id] || 0) < m.maxCount);
+
+  const isWeapon = availMods.length === 0 || Math.random() < 0.45;
   if (isWeapon) {
     const id = BASE_WEAPON_IDS[Math.floor(Math.random() * BASE_WEAPON_IDS.length)];
     const tier = rollShopTier(wave);
     const w = WEAPONS[id];
-    const cost = Math.round(w.baseCost * TIERS[tier].costMult + wave * 1.5);
+    const cost = calcWavePrice(w.baseCost, TIERS[tier].costMult, wave);
     return { kind: 'weapon', id, tier, cost, bought: false, locked: false };
   } else {
-    const maxTier = wave <= 2 ? 1 : wave <= 5 ? 2 : wave <= 8 ? 3 : 4;
-    const pool = MODULES.filter(m => m.tier <= maxTier);
-    const mod = pool[Math.floor(Math.random() * pool.length)];
-    const cost = Math.round(mod.cost + wave * 1.8);
+    const mod = availMods[Math.floor(Math.random() * availMods.length)];
+    const owned = state.ownedMods[mod.id] || 0;
+    const cost = calcWavePrice(mod.cost, 1 + owned * 0.25, wave);
     return { kind: 'module', id: mod.id, tier: mod.tier, cost, bought: false, locked: false };
   }
 }
@@ -53,7 +56,7 @@ function generateSingleOffer(wave) {
 function openShopUI(state) {
   state.mode = 'shop';
   selectedWeaponSlot = null;
-  state.rerollCost = 5 + state.wave * 2;
+  state.rerollCost = 6 + state.wave * 3;
 
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('dashBtn').classList.add('hidden');
@@ -61,14 +64,13 @@ function openShopUI(state) {
   document.getElementById('shopTitle').textContent = `WAVE ${state.wave} HOÀN TẤT`;
   document.getElementById('nextWaveBtn').textContent = `VÀO WAVE ${state.wave + 1} ▶`;
 
-  // Giữ lại các thẻ đã khóa từ wave trước
   const nextOffers = [];
   for (let i = 0; i < 3; i++) {
     const old = state.shopOffers[i];
     if (old && old.locked && !old.bought) {
       nextOffers.push(old);
     } else {
-      nextOffers.push(generateSingleOffer(state.wave));
+      nextOffers.push(generateSingleOffer(state));
     }
   }
   state.shopOffers = nextOffers;
@@ -87,17 +89,27 @@ function renderShopAll(state) {
 
 function renderStatsDrawer(state) {
   const s = state.stats;
-  const el = document.getElementById('statsDrawer');
-  el.innerHTML = `
-    <div class="stat-item"><span>Máu tối đa:</span><b>${s.finalMaxHp}</b></div>
-    <div class="stat-item"><span>Giáp / Hồi HP:</span><b>${s.armor} / +${s.regen}/s</b></div>
+  const rotSec = ((Math.PI * 2) / s.finalRotSpeed).toFixed(1);
+  document.getElementById('statsDrawer').innerHTML = `
+    <div class="stat-item"><span>Máu / Giáp:</span><b>${s.finalMaxHp} / ${s.armor}</b></div>
+    <div class="stat-item"><span>Hồi / Hút máu:</span><b>+${s.regen}/s / ${Math.round(s.lifestealChance * 100)}%</b></div>
     <div class="stat-item"><span>Sát thương:</span><b>${Math.round(s.finalDmgMult * 100)}%</b></div>
-    <div class="stat-item"><span>Tốc đánh:</span><b>${Math.round(s.finalAtkSpeedMult * 100)}%</b></div>
-    <div class="stat-item"><span>Chí mạng:</span><b>${Math.round(s.critChance * 100)}% (x${s.critDmg.toFixed(1)})</b></div>
-    <div class="stat-item"><span>Tầm / Phạm vi:</span><b>${Math.round(s.finalRangeMult * 100)}% / ${Math.round(s.finalAreaMult * 100)}%</b></div>
-    <div class="stat-item"><span>Mật độ quái:</span><b>${Math.round(s.finalEnemyCountMult * 100)}%</b></div>
-    <div class="stat-item"><span>DATA / Rơi thêm:</span><b>${Math.round(s.finalDataMult * 100)}% / +${Math.round(s.extraDataChance * 100)}%</b></div>
+    <div class="stat-item"><span>Tốc đánh (Max 220%):</span><b>${Math.round(s.finalAtkSpeedMult * 100)}%</b></div>
+    <div class="stat-item"><span>Tốc chạy (Max 380):</span><b>${s.finalSpeed}</b></div>
+    <div class="stat-item"><span>Vòng quay (Min 3.0s):</span><b>${rotSec}s/vòng</b></div>
+    <div class="stat-item"><span>Chí mạng (Max 65%):</span><b>${Math.round(s.finalCritChance * 100)}% (x${s.critDmg.toFixed(1)})</b></div>
+    <div class="stat-item"><span>DATA / Quái:</span><b>${Math.round(s.finalDataMult * 100)}% / ${Math.round(s.finalEnemyCountMult * 100)}%</b></div>
   `;
+}
+
+function canFusePair(state, itemA, itemB) {
+  if (!itemA || !itemB || itemA.tier !== 4 || itemB.tier !== 4) return null;
+  const recipe = findFusionRecipe(itemA.id, itemB.id);
+  if (!recipe) return null;
+  const fusions = state.weapons.filter(w => w && WEAPONS[w.id].isFusion);
+  if (fusions.length >= 2) return null;
+  if (fusions.some(w => w.id === recipe.result)) return null;
+  return recipe;
 }
 
 function renderWeaponSlots(state) {
@@ -112,7 +124,7 @@ function renderWeaponSlots(state) {
       canMerge = state.weapons.some((other, j) => {
         if (i === j || !other) return false;
         if (item.id === other.id && item.tier === other.tier && item.tier < 5) return true;
-        if (item.tier === 4 && other.tier === 4 && findFusionRecipe(item.id, other.id)) return true;
+        if (canFusePair(state, item, other)) return true;
         return false;
       });
     }
@@ -125,17 +137,11 @@ function renderWeaponSlots(state) {
       const t = TIERS[item.tier];
       div.style.borderColor = t.color;
       div.style.background = `${t.color}18`;
-      div.innerHTML = `
-        <div class="w-slot-icon">${w.icon}</div>
-        <div class="w-slot-name" style="color:${t.color}">${w.name}</div>
-      `;
+      div.innerHTML = `<div class="w-slot-icon">${w.icon}</div><div class="w-slot-name" style="color:${t.color}">${w.name}</div>`;
     } else {
       div.innerHTML = `<span style="color:#384663;font-size:12px;">+</span>`;
     }
-    div.onclick = () => {
-      selectedWeaponSlot = (selectedWeaponSlot === i) ? null : i;
-      renderWeaponSlots(state);
-    };
+    div.onclick = () => { selectedWeaponSlot = (selectedWeaponSlot === i) ? null : i; renderWeaponSlots(state); };
     wrap.appendChild(div);
   }
   updateSlotActionBar(state);
@@ -151,8 +157,9 @@ function updateSlotActionBar(state) {
   fusionBtn.classList.add('hidden');
   sellBtn.classList.add('hidden');
 
+  const fusionCount = state.weapons.filter(w => w && WEAPONS[w.id].isFusion).length;
   if (selectedWeaponSlot === null || !state.weapons[selectedWeaponSlot]) {
-    infoEl.textContent = 'Chạm chip vũ khí để ghép phẩm (2 cùng màu) hoặc Fusion Đỏ (2 Vàng).';
+    infoEl.textContent = `Fusion đang dùng: ${fusionCount}/2 (Tối đa 1 loại/trận). Chạm chip để ghép hoặc bán.`;
     return;
   }
 
@@ -163,11 +170,9 @@ function updateSlotActionBar(state) {
   const dmgEst = Math.round(w.dmg * t.mult * state.stats.finalDmgMult);
   infoEl.innerHTML = `<b style="color:${t.color}">${w.name} [${t.name}]</b> • DMG: ${dmgEst}`;
 
-  // Tìm chip giống nhau cùng phẩm (< Đỏ) để ghép lên phẩm tiếp theo
   const sameIdx = state.weapons.findIndex((o, j) => j !== idx && o && o.id === item.id && o.tier === item.tier && o.tier < 5);
   if (sameIdx !== -1) {
-    const nextT = TIERS[item.tier + 1];
-    mergeBtn.textContent = `GHÉP ${nextT.name.toUpperCase()}`;
+    mergeBtn.textContent = `GHÉP ${TIERS[item.tier + 1].name.toUpperCase()}`;
     mergeBtn.classList.remove('hidden');
     mergeBtn.onclick = () => {
       state.weapons[idx].tier += 1;
@@ -177,13 +182,11 @@ function updateSlotActionBar(state) {
     };
   }
 
-  // Tìm cặp Vàng (tier 4) đủ điều kiện Fusion Đỏ
   if (item.tier === 4) {
-    const fuseIdx = state.weapons.findIndex((o, j) => j !== idx && o && o.tier === 4 && findFusionRecipe(item.id, o.id));
+    const fuseIdx = state.weapons.findIndex((o, j) => j !== idx && canFusePair(state, item, o));
     if (fuseIdx !== -1) {
       const recipe = findFusionRecipe(item.id, state.weapons[fuseIdx].id);
-      const resW = WEAPONS[recipe.result];
-      fusionBtn.textContent = `FUSION: ${resW.name.toUpperCase()}`;
+      fusionBtn.textContent = `FUSION: ${WEAPONS[recipe.result].name.toUpperCase()}`;
       fusionBtn.classList.remove('hidden');
       fusionBtn.onclick = () => {
         state.weapons[idx] = { id: recipe.result, tier: 5 };
@@ -194,7 +197,7 @@ function updateSlotActionBar(state) {
     }
   }
 
-  const sellVal = Math.max(3, Math.round(w.baseCost * t.costMult * 0.5));
+  const sellVal = Math.max(3, Math.round(w.baseCost * t.costMult * 0.45));
   sellBtn.textContent = `BÁN +${sellVal}`;
   sellBtn.classList.remove('hidden');
   sellBtn.onclick = () => {
@@ -219,7 +222,7 @@ function renderModuleStrip(state) {
     badge.className = 'mod-badge';
     badge.style.borderColor = t.color;
     badge.style.color = t.color;
-    badge.textContent = `${mod.icon} ${mod.name} x${cnt}`;
+    badge.textContent = `${mod.icon} ${mod.name} ${cnt}/${mod.maxCount}`;
     strip.appendChild(badge);
   }
   document.getElementById('modCount').textContent = total;
@@ -229,37 +232,37 @@ function renderShopCards(state) {
   const wrap = document.getElementById('shopCards');
   wrap.innerHTML = '';
 
-  state.shopOffers.forEach((off, idx) => {
+  state.shopOffers.forEach(off => {
     const def = off.kind === 'weapon' ? WEAPONS[off.id] : MODULES.find(m => m.id === off.id);
     const t = TIERS[off.tier];
+    const isModMax = off.kind === 'module' && (state.ownedMods[off.id] || 0) >= def.maxCount;
+    const tagText = off.kind === 'weapon' ? 'CHIP' : `MOD ${state.ownedMods[off.id] || 0}/${def.maxCount}`;
+
     const card = document.createElement('div');
-    card.className = 'card' + (off.bought ? ' bought' : '');
+    card.className = 'card' + ((off.bought || isModMax) ? ' bought' : '');
     card.style.borderColor = t.color;
 
     card.innerHTML = `
       <div class="card-top-row">
-        <span class="card-tag" style="background:${t.color}22;color:${t.color}">
-          ${off.kind === 'weapon' ? 'CHIP' : 'MOD'}
-        </span>
+        <span class="card-tag" style="background:${t.color}22;color:${t.color}">${tagText}</span>
         <button class="lock-btn ${off.locked ? 'locked' : ''}">${off.locked ? '🔒' : '🔓'}</button>
       </div>
       <div class="card-icon">${def.icon}</div>
       <div class="card-name" style="color:${t.color}">${def.name}</div>
       <div class="card-desc">${def.desc}</div>
-      <div class="card-buy">${off.bought ? 'ĐÃ MUA' : off.cost + ' DATA'}</div>
+      <div class="card-buy">${isModMax ? 'ĐÃ TỐI ĐA' : off.bought ? 'ĐÃ MUA' : off.cost + ' DATA'}</div>
     `;
 
-    card.querySelector('.lock-btn').onclick = (e) => {
+    card.querySelector('.lock-btn').onclick = e => {
       e.stopPropagation();
       off.locked = !off.locked;
       renderShopCards(state);
     };
 
     card.onclick = () => {
-      if (off.bought || state.data < off.cost) return;
+      if (off.bought || isModMax || state.data < off.cost) return;
       if (off.kind === 'weapon') {
         let emptyIdx = state.weapons.findIndex(w => w === null);
-        // Nếu đầy 6 ô nhưng có sẵn 1 cây giống hệt cùng cấp (< Đỏ), tự động ghép luôn!
         if (emptyIdx === -1) {
           const mergeIdx = state.weapons.findIndex(w => w && w.id === off.id && w.tier === off.tier && w.tier < 5);
           if (mergeIdx === -1) {
@@ -285,7 +288,6 @@ function renderShopCards(state) {
       }
       renderShopAll(state);
     };
-
     wrap.appendChild(card);
   });
 }
