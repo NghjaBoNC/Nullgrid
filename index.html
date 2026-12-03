@@ -216,6 +216,11 @@
     opacity: 0.35;
     pointer-events: none;
   }
+  .card.maxed {
+    opacity: 0.45;
+    pointer-events: none;
+    border-color: #556 !important;
+  }
   .card-icon { font-size: 24px; margin-bottom: 6px; }
   .card-name { font-size: 11px; font-weight: 800; margin-bottom: 6px; }
   .card-desc { font-size: 10px; color: #a5b4d4; line-height: 1.4; flex: 1; margin-bottom: 10px; }
@@ -296,7 +301,7 @@
 <!-- START -->
 <div id="startScreen" class="overlay">
   <div class="logo">NULLGRID</div>
-  <div class="sub">v0.1 BASE // NEON ARENA SURVIVAL<br>Kéo nửa trái màn hình để chạy • Tự động bắn mục tiêu gần nhất</div>
+  <div class="sub">v0.1.1 // NEON ARENA SURVIVAL<br>Kéo nửa trái màn hình để chạy • Tự động bắn mục tiêu gần nhất</div>
   <button class="btn" id="startBtn">BẮT ĐẦU</button>
 </div>
 
@@ -309,7 +314,7 @@
 
   <div class="stats-line" id="statsLine">
     <span>DMG: 15</span>
-    <span>SPD: 2.8/s</span>
+    <span>SPD: 2.5/s</span>
     <span>TIA: 1</span>
     <span>HP: 100/100</span>
   </div>
@@ -317,7 +322,7 @@
   <div class="cards" id="shopCards"></div>
 
   <div class="shop-foot">
-    <button class="btn-reroll" id="rerollBtn">ĐỔI (5)</button>
+    <button class="btn-reroll" id="rerollBtn">ĐỔI (6)</button>
     <button class="btn" style="flex:2;" id="nextWaveBtn">WAVE TIẾP ▶</button>
   </div>
 </div>
@@ -332,7 +337,7 @@
 <script>
 (() => {
   // ==========================================
-  // 1. CONFIG (DỄ DÀNG CHỈNH THÔNG SỐ TẠI ĐÂY)
+  // 1. CONFIG & CAPS
   // ==========================================
   const CONFIG = {
     ARENA_SIZE: 1600,
@@ -340,44 +345,71 @@
     CAM_ZOOM: 0.65,
     BASE_WAVE_TIME: 20,
     MAX_WAVE_TIME: 40,
-    MAX_ENEMIES: 140,
+    MAX_ENEMIES: 120,
+    MAX_SHARDS: 90,
     SPAWN_DIST_MIN: 760,
-    SPAWN_DIST_MAX: 960
+    SPAWN_DIST_MAX: 960,
+    MAX_FIRE_RATE: 20,    // Trần tốc bắn 20 viên/giây
+    MAX_PROJ_COUNT: 9,    // Trần tối đa 9 tia đạn
+    MAX_SPEED: 480        // Trần tốc chạy
   };
 
   // ==========================================
-  // 2. NÂNG CẤP TRONG SHOP
+  // 2. NÂNG CẤP TRONG SHOP (CỘNG DỒN % GỐC)
   // ==========================================
   const UPGRADES = [
     {
-      id: 'dmg', name: 'Overclock', icon: '⚡', color: '#00f3ff', cost: 8,
-      desc: '+25% Sát thương đạn.',
-      apply(p) { p.dmg = Math.round(p.dmg * 1.25); }
+      id: 'dmg', name: 'Overclock', icon: '⚡', color: '#00f3ff', baseCost: 10,
+      desc: '+30% Sát thương gốc.',
+      isMaxed: () => false,
+      apply(p) {
+        p.dmgBonus += 0.30;
+        p.dmg = Math.round(p.baseDmg * (1 + p.dmgBonus));
+      }
     },
     {
-      id: 'rate', name: 'Rapid Fire', icon: '🔥', color: '#ffae00', cost: 8,
-      desc: '+22% Tốc độ bắn.',
-      apply(p) { p.fireRate = +(p.fireRate * 1.22).toFixed(2); }
+      id: 'rate', name: 'Rapid Fire', icon: '🔥', color: '#ffae00', baseCost: 10,
+      desc: '+22% Tốc bắn gốc (Tối đa 20/s).',
+      isMaxed: (p) => p.fireRate >= CONFIG.MAX_FIRE_RATE,
+      apply(p) {
+        p.rateBonus += 0.22;
+        p.fireRate = Math.min(CONFIG.MAX_FIRE_RATE, +(p.baseFireRate * (1 + p.rateBonus)).toFixed(2));
+      }
     },
     {
-      id: 'multi', name: 'Split Shot', icon: '🔱', color: '#ff00aa', cost: 14,
-      desc: '+1 Tia đạn bắn ra mỗi lần.',
-      apply(p) { p.projCount += 1; }
+      id: 'multi', name: 'Split Shot', icon: '🔱', color: '#ff00aa', baseCost: 22,
+      desc: '+1 Tia đạn (Tối đa 9 tia).',
+      isMaxed: (p) => p.projCount >= CONFIG.MAX_PROJ_COUNT,
+      apply(p) {
+        p.projCount = Math.min(CONFIG.MAX_PROJ_COUNT, p.projCount + 1);
+      }
     },
     {
-      id: 'hp', name: 'Nano Armor', icon: '🛡️', color: '#39ff14', cost: 7,
+      id: 'hp', name: 'Nano Armor', icon: '🛡️', color: '#39ff14', baseCost: 9,
       desc: '+25 Máu tối đa & Hồi 35 HP.',
-      apply(p) { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 35); }
+      isMaxed: () => false,
+      apply(p) {
+        p.maxHp += 25;
+        p.hp = Math.min(p.maxHp, p.hp + 35);
+      }
     },
     {
-      id: 'speed', name: 'Thruster', icon: '💨', color: '#00f3ff', cost: 7,
-      desc: '+15% Tốc chạy & Hồi Dash nhanh.',
-      apply(p) { p.speed = Math.round(p.speed * 1.15); p.dashCd = Math.max(1.0, p.dashCd * 0.85); }
+      id: 'speed', name: 'Thruster', icon: '💨', color: '#00f3ff', baseCost: 9,
+      desc: '+12% Tốc chạy & Hồi Dash nhanh.',
+      isMaxed: (p) => p.speed >= CONFIG.MAX_SPEED,
+      apply(p) {
+        p.speed = Math.min(CONFIG.MAX_SPEED, Math.round(p.speed * 1.12));
+        p.dashCd = Math.max(1.0, +(p.dashCd * 0.88).toFixed(2));
+      }
     },
     {
-      id: 'range', name: 'Sensor+', icon: '📡', color: '#39ff14', cost: 6,
-      desc: '+20% Tầm bắn & +45% Tầm hút DATA.',
-      apply(p) { p.range = Math.round(p.range * 1.2); p.pickupRange = Math.round(p.pickupRange * 1.45); }
+      id: 'range', name: 'Sensor+', icon: '📡', color: '#39ff14', baseCost: 8,
+      desc: '+15% Tầm bắn & +30% Tầm hút DATA.',
+      isMaxed: (p) => p.range >= 750,
+      apply(p) {
+        p.range = Math.min(750, Math.round(p.range * 1.15));
+        p.pickupRange = Math.min(450, Math.round(p.pickupRange * 1.3));
+      }
     }
   ];
 
@@ -405,9 +437,10 @@
     waveTime: CONFIG.BASE_WAVE_TIME,
     kills: 0,
     data: 0,
-    rerollCost: 5,
+    rerollCost: 6,
     shake: 0,
     offers: [],
+    buyCounts: {},
     player: {},
     enemies: [],
     bullets: [],
@@ -417,6 +450,7 @@
   };
 
   function resetPlayer() {
+    state.buyCounts = {};
     state.player = {
       x: CONFIG.ARENA_SIZE / 2,
       y: CONFIG.ARENA_SIZE / 2,
@@ -424,8 +458,12 @@
       hp: 100,
       maxHp: 100,
       speed: 245,
+      baseDmg: 15,
+      dmgBonus: 0,
       dmg: 15,
-      fireRate: 2.8,
+      baseFireRate: 2.5,
+      rateBonus: 0,
+      fireRate: 2.5,
       fireTimer: 0,
       projCount: 1,
       range: 430,
@@ -575,7 +613,7 @@
 
   function openShop() {
     state.mode = 'shop';
-    state.rerollCost = 5;
+    state.rerollCost = 5 + state.wave;
     document.getElementById('hud').classList.add('hidden');
     dashBtn.classList.add('hidden');
     document.getElementById('shopScreen').classList.remove('hidden');
@@ -583,6 +621,11 @@
     document.getElementById('nextWaveBtn').textContent = `VÀO WAVE ${state.wave + 1} ▶`;
     rollOffers();
     updateShopUI();
+  }
+
+  function getCardCost(u) {
+    const bought = state.buyCounts[u.id] || 0;
+    return Math.round(u.baseCost * (1 + bought * 0.35) + state.wave * 1.2);
   }
 
   function rollOffers() {
@@ -604,19 +647,22 @@
     const wrap = document.getElementById('shopCards');
     wrap.innerHTML = '';
     state.offers.forEach((item) => {
+      const maxed = item.isMaxed(p);
+      const cost = getCardCost(item);
       const card = document.createElement('div');
-      card.className = 'card' + (item.bought ? ' bought' : '');
+      card.className = 'card' + (item.bought ? ' bought' : '') + (maxed ? ' maxed' : '');
       card.style.borderColor = item.color;
       card.innerHTML = `
         <div class="card-icon">${item.icon}</div>
         <div class="card-name" style="color:${item.color}">${item.name}</div>
         <div class="card-desc">${item.desc}</div>
-        <div class="card-cost">${item.bought ? 'ĐÃ MUA' : item.cost + ' DATA'}</div>
+        <div class="card-cost">${maxed ? 'MAX' : item.bought ? 'ĐÃ MUA' : cost + ' DATA'}</div>
       `;
       card.onclick = () => {
-        if (item.bought || state.data < item.cost) return;
-        state.data -= item.cost;
+        if (item.bought || maxed || state.data < cost) return;
+        state.data -= cost;
         item.bought = true;
+        state.buyCounts[item.id] = (state.buyCounts[item.id] || 0) + 1;
         item.apply(state.player);
         updateShopUI();
       };
@@ -627,7 +673,7 @@
   document.getElementById('rerollBtn').onclick = () => {
     if (state.data < state.rerollCost) return;
     state.data -= state.rerollCost;
-    state.rerollCost += 3;
+    state.rerollCost = Math.round(state.rerollCost * 1.45) + 3;
     rollOffers();
     updateShopUI();
   };
@@ -654,28 +700,29 @@
       if (Math.hypot(x - p.x, y - p.y) > 580) break;
     }
 
-    const scale = 1 + (state.wave - 1) * 0.22;
+    // Máu quái scale mạnh dần về sau để chống snowball
+    const scale = 1 + (state.wave - 1) * 0.35 + Math.pow(state.wave - 1, 2) * 0.06;
     const isTank = state.wave >= 2 && Math.random() < 0.24;
 
     if (isTank) {
       state.enemies.push({
         type: 'tank', x, y, r: 22,
-        hp: Math.round(85 * scale),
-        speed: 70, color: '#ff00aa', dmg: 16, val: 3, flash: 0
+        hp: Math.round(90 * scale),
+        speed: 72, color: '#ff00aa', dmg: Math.round(16 + state.wave * 1.5), val: 2, flash: 0
       });
     } else {
       state.enemies.push({
         type: 'drone', x, y, r: 14,
-        hp: Math.round(30 * scale),
-        speed: 125 + Math.min(50, state.wave * 4),
-        color: '#ff2a55', dmg: 10, val: 2, flash: 0
+        hp: Math.round(32 * scale),
+        speed: 125 + Math.min(60, state.wave * 4),
+        color: '#ff2a55', dmg: Math.round(10 + state.wave), val: 1, flash: 0
       });
     }
   }
 
   function spawnParticles(x, y, color, count, speed) {
     for (let i = 0; i < count; i++) {
-      if (state.particles.length > 150) state.particles.shift();
+      if (state.particles.length > 140) state.particles.shift();
       const a = Math.random() * Math.PI * 2;
       const s = (0.3 + Math.random() * 0.7) * speed;
       state.particles.push({
@@ -686,7 +733,7 @@
   }
 
   function addFloatText(x, y, text, color) {
-    if (state.floatTexts.length > 40) state.floatTexts.shift();
+    if (state.floatTexts.length > 35) state.floatTexts.shift();
     state.floatTexts.push({ x, y, text, color, life: 0.6 });
   }
 
@@ -741,8 +788,8 @@
 
     spawnTimer -= dt;
     if (spawnTimer <= 0 && state.enemies.length < CONFIG.MAX_ENEMIES) {
-      spawnTimer = Math.max(0.16, 0.7 - state.wave * 0.05);
-      const count = 1 + Math.floor(state.wave / 3);
+      spawnTimer = Math.max(0.22, 0.72 - state.wave * 0.045);
+      const count = 1 + Math.floor(state.wave / 4);
       for (let i = 0; i < count; i++) spawnEnemy();
     }
 
@@ -791,13 +838,21 @@
           e.hp -= b.dmg;
           e.flash = 0.07;
           addFloatText(e.x, e.y - e.r, `${b.dmg}`, '#fff');
-          spawnParticles(b.x, b.y, '#00f3ff', 4, 90);
+          spawnParticles(b.x, b.y, '#00f3ff', 3, 90);
           state.bullets.splice(i, 1);
 
           if (e.hp <= 0) {
             state.kills++;
-            spawnParticles(e.x, e.y, e.color, 10, 150);
-            state.shards.push({ x: e.x, y: e.y, val: e.val });
+            spawnParticles(e.x, e.y, e.color, 8, 150);
+            // Giảm tỉ lệ rơi mảnh ở wave cao để chống lạm phát
+            const dropChance = state.wave <= 5 ? 1 : Math.max(0.45, 1 - (state.wave - 5) * 0.05);
+            if (Math.random() < dropChance) {
+              if (state.shards.length >= CONFIG.MAX_SHARDS) {
+                state.shards[0].val += e.val; // Gộp giá trị vào mảnh cũ nếu quá đông
+              } else {
+                state.shards.push({ x: e.x, y: e.y, val: e.val });
+              }
+            }
             state.enemies.splice(j, 1);
           }
           break;
