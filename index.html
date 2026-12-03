@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NULLGRID — Neon Cyber-Arena Roguelite</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body class="relative w-full h-full overflow-hidden select-none">
+
+  <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+  <div class="scanlines fixed inset-0 z-10"></div>
+
+  <button id="btnMute" aria-label="Bật/Tắt Âm Thanh"
+    class="fixed top-3 right-3 z-50 w-10 h-10 rounded-xl bg-[#0c0f1d]/85 backdrop-blur-md border border-cyan-400/40 flex items-center justify-center text-cyan-300 active:scale-90 transition shadow-lg">
+    <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+    </svg>
+    <svg id="iconSoundOff" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+    </svg>
+  </button>
+
+  <!-- IN-GAME HUD -->
+  <div id="hudLayer" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between p-3 sm:p-5">
+    <div class="flex items-start justify-between gap-2 pr-12">
+      <div class="flex flex-col gap-1.5 min-w-[145px] sm:min-w-[190px] bg-[#0a0d18]/80 backdrop-blur-md p-2.5 rounded-xl border border-slate-800/90">
+        <div class="flex items-center justify-between text-xs font-mono-tech">
+          <span class="text-rose-400 font-bold tracking-wider">CORE HP</span>
+          <span id="hudHpText" class="text-white font-bold">100/100</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-rose-500/30">
+          <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-600 via-pink-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
+        </div>
+        <div class="flex items-center justify-between pt-0.5 text-xs font-mono-tech">
+          <div class="flex items-center gap-1 text-emerald-400 font-bold">
+            <span class="inline-block w-2 h-2 rotate-45 bg-emerald-400 shadow-[0_0_8px_#00ff87]"></span>
+            <span id="hudShardsText">0</span>
+          </div>
+          <div class="text-cyan-300/90">
+            LV.<span id="hudLevelText" class="font-bold">1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-center bg-[#0a0d18]/80 backdrop-blur-md px-3.5 py-2 rounded-xl border border-cyan-500/30">
+        <div id="hudWaveLabel" class="text-[11px] sm:text-xs font-mono-tech tracking-widest text-cyan-400 font-bold uppercase">WAVE 1</div>
+        <div id="hudTimerText" class="text-xl sm:text-2xl font-mono-tech font-extrabold text-white leading-tight">25.0</div>
+      </div>
+
+      <div class="hidden sm:flex flex-col items-end bg-[#0a0d18]/80 backdrop-blur-md px-3 py-2 rounded-xl border border-slate-800">
+        <span class="text-[10px] font-mono-tech text-slate-400 uppercase">VIRUS PURGED</span>
+        <span id="hudKillsText" class="text-sm font-mono-tech font-bold text-fuchsia-400">0</span>
+      </div>
+    </div>
+
+    <div id="combatBanner" class="self-center my-auto pointer-events-none opacity-0 transition-opacity duration-200 text-center">
+      <div id="combatBannerTitle" class="text-2xl sm:text-4xl font-extrabold tracking-widest text-cyan-300 glow-cyan italic">ARC OVERLOAD!</div>
+      <div id="combatBannerSub" class="text-xs sm:text-sm font-mono-tech text-yellow-300 mt-0.5">+28% TRUE SHOCK DMG</div>
+    </div>
+
+    <div class="flex items-end justify-between w-full pb-2 sm:pb-4">
+      <div class="text-[11px] font-mono-tech text-slate-400/75 bg-[#0a0d18]/60 px-2.5 py-1.5 rounded-lg border border-slate-800/60">
+        <span class="hidden md:inline">WASD: Di chuyển • SPACE: Lướt Cắt Mạch</span>
+        <span class="md:hidden">Chạm & kéo bên trái để di chuyển</span>
+      </div>
+
+      <button id="btnDash"
+        class="pointer-events-auto relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#09131c]/90 backdrop-blur-md border-2 border-cyan-400 flex flex-col items-center justify-center shadow-[0_0_25px_rgba(0,245,212,0.4)] active:scale-90 transition-transform dash-ready-ring">
+        <svg class="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(0,245,212,0.15)" stroke-width="5" />
+          <circle id="dashCooldownCircle" cx="50" cy="50" r="45" fill="none" stroke="#00f5d4" stroke-width="5"
+            stroke-dasharray="282.7" stroke-dashoffset="0" stroke-linecap="round" />
+        </svg>
+        <span class="text-sm sm:text-base font-extrabold tracking-wider text-cyan-300 glow-cyan">DASH</span>
+        <span id="dashChargesText" class="text-[10px] font-mono-tech text-yellow-300 font-bold mt-0.5">2/2</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#06070d]/85 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-[#0b0e1a]/95 rounded-2xl p-6 sm:p-7 box-neon-cyan relative overflow-hidden">
+      <div class="absolute top-0 left-0 w-16 h-16 border-t-2 border-l-2 border-cyan-400 rounded-tl-2xl pointer-events-none"></div>
+      <div class="absolute bottom-0 right-0 w-16 h-16 border-b-2 border-r-2 border-fuchsia-500 rounded-br-2xl pointer-events-none"></div>
+
+      <div class="text-center">
+        <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-mono-tech tracking-widest mb-3">
+          CYBER-ARENA SURVIVAL
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-widest text-white glow-cyan italic">
+          NULL<span class="text-cyan-400">GRID</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1.5 font-mono-tech">Thanh trừng lõi dữ liệu • Khép vòng cắt mạch</p>
+      </div>
+
+      <div class="mt-6 space-y-3 bg-[#060811] p-4 rounded-xl border border-slate-800/90 text-xs sm:text-sm">
+        <div class="flex items-start gap-3">
+          <span class="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 flex items-center justify-center font-mono-tech font-bold shrink-0">01</span>
+          <p class="text-slate-200 leading-relaxed"><strong class="text-cyan-300">Sinh tồn & Tự động xạ kích:</strong> Di chuyển né đàn virus và thu thập mảnh Data Shard xanh lục.</p>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="w-6 h-6 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-300 flex items-center justify-center font-mono-tech font-bold shrink-0">02</span>
+          <p class="text-slate-200 leading-relaxed"><strong class="text-fuchsia-400">Lướt Cắt Mạch (Tether Dash):</strong> Bấm <span class="text-yellow-300 font-mono-tech">DASH</span> để lại vệt laser; khép thành <span class="text-cyan-300">vòng kín</span> sẽ kích nổ <strong class="text-yellow-300">28% Máu Tối Đa</strong> toàn bộ quái bên trong!</p>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="w-6 h-6 rounded-lg bg-yellow-500/20 border border-yellow-400/50 text-yellow-300 flex items-center justify-center font-mono-tech font-bold shrink-0">03</span>
+          <p class="text-slate-200 leading-relaxed"><strong class="text-yellow-300">Lõi Mạch 3x3 (Core Matrix):</strong> Lắp Chip Vũ Khí cạnh Chip Khuếch Đại giữa mỗi wave & hợp thể lên Tier 3.</p>
+        </div>
+      </div>
+
+      <button id="btnStartGame"
+        class="mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 text-[#050811] font-extrabold text-base sm:text-lg tracking-widest uppercase shadow-[0_0_25px_rgba(0,245,212,0.55)] hover:brightness-110 active:scale-95 transition">
+        KHỞI CHẠY HỆ THỐNG
+      </button>
+    </div>
+  </div>
+
+  <!-- 3x3 CORE MATRIX SHOP SCREEN -->
+  <div id="shopScreen" class="fixed inset-0 z-30 hidden flex-col bg-[#06070d]/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5">
+    <div class="w-full max-w-2xl mx-auto flex flex-col gap-3 my-auto">
+      <div class="flex items-center justify-between bg-[#0c1020] p-3 rounded-xl border border-cyan-500/40 pr-12 sm:pr-14">
+        <div>
+          <div class="text-[11px] font-mono-tech text-cyan-400 tracking-widest uppercase">WAVE <span id="shopWaveCleared">1</span> HOÀN TẤT</div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white tracking-wide">LÕI MẠCH <span class="text-cyan-400">3x3</span></h2>
+        </div>
+        <div class="bg-[#060811] px-3 py-1.5 rounded-lg border border-emerald-500/40 flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rotate-45 bg-emerald-400 shadow-[0_0_8px_#00ff87]"></span>
+          <span id="shopShardsText" class="font-mono-tech font-extrabold text-emerald-400 text-base sm:text-lg">0</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+        <div class="sm:col-span-7 bg-[#0a0d19] p-3.5 rounded-2xl border border-slate-800 flex flex-col items-center justify-center relative">
+          <div class="w-full flex items-center justify-between text-[11px] font-mono-tech text-slate-400 mb-2">
+            <span>SƠ ĐỒ CỘNG HƯỞNG</span>
+            <span class="text-cyan-300">Chạm 2 chip giống nhau để Hợp Thể</span>
+          </div>
+          <div class="relative w-full max-w-[270px] aspect-square">
+            <svg id="synergySvg" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 300 300"></svg>
+            <div id="coreGridContainer" class="grid grid-cols-3 grid-rows-3 gap-2.5 w-full h-full relative z-20"></div>
+          </div>
+          <div class="w-full mt-3 pt-2.5 border-t border-slate-800/90 flex items-center justify-between text-xs font-mono-tech">
+            <span class="text-slate-400">HP: <strong id="shopHpStat" class="text-rose-400">100/100</strong></span>
+            <button id="btnRepairCore"
+              class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 hover:bg-rose-500/30 active:scale-95 transition text-[11px] font-bold">
+              +25 HP (<span id="repairCostText">8</span> ◈)
+            </button>
+          </div>
+        </div>
+
+        <div class="sm:col-span-5 bg-[#0a0d19] p-3.5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+          <div id="inspectorEmpty" class="my-auto text-center py-4">
+            <div class="text-cyan-400/60 font-mono-tech text-xs mb-1">[ CHƯA CHỌN Ô MẠCH ]</div>
+            <p class="text-xs text-slate-400 leading-relaxed">Mua chip bên dưới để tự động gắn vào Lõi, hoặc chạm vào chip trên lưới để <span class="text-yellow-300">Hợp thể / Hoán đổi / Bán</span>.</p>
+          </div>
+
+          <div id="inspectorDetail" class="hidden flex-col justify-between h-full gap-2">
+            <div>
+              <div class="flex items-center justify-between">
+                <span id="inspTierBadge" class="px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">TIER 1</span>
+                <span id="inspCategory" class="text-[10px] font-mono-tech text-fuchsia-400 uppercase">VŨ KHÍ</span>
+              </div>
+              <h3 id="inspName" class="text-base font-bold text-white mt-1.5">Pulse Blaster</h3>
+              <p id="inspDesc" class="text-xs text-slate-300 mt-1 leading-relaxed">Bắn đạn plasma tốc độ cao.</p>
+              <div id="inspBuffs" class="mt-2 text-[11px] font-mono-tech text-emerald-400 bg-emerald-950/30 border border-emerald-500/30 rounded-lg p-2">Cộng hưởng: +0%</div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+              <button id="btnSellChip"
+                class="flex-1 py-2 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 font-mono-tech text-xs font-bold active:scale-95 transition">
+                BÁN (+<span id="inspSellValue">5</span> ◈)
+              </button>
+              <button id="btnDeselectSlot"
+                class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 font-mono-tech text-xs font-bold active:scale-95 transition">
+                ĐÓNG
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[#0a0d19] p-3.5 rounded-2xl border border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-mono-tech font-bold text-yellow-300 tracking-wider uppercase">KHO CHIP NÂNG CẤP</span>
+          <div class="flex items-center gap-2">
+            <button id="btnLockShop"
+              class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-300 font-mono-tech text-xs font-bold active:scale-95 transition">
+              🔓 KHÓA
+            </button>
+            <button id="btnRerollShop"
+              class="px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-mono-tech text-xs font-bold active:scale-95 transition">
+              ↻ LÀM MỚI (<span id="rerollCostText">5</span> ◈)
+            </button>
+          </div>
+        </div>
+        <div id="shopCardsContainer" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
+      </div>
+
+      <button id="btnNextWave"
+        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-amber-400 text-white font-extrabold text-base sm:text-lg tracking-widest uppercase shadow-[0_0_25px_rgba(255,0,127,0.45)] hover:brightness-110 active:scale-95 transition">
+        TIẾP TỤC WAVE <span id="nextWaveNum">2</span> ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameOverScreen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-[#06070d]/90 backdrop-blur-md">
+    <div class="w-full max-w-md bg-[#0b0e1a] rounded-2xl p-6 box-neon-magenta text-center">
+      <div class="inline-block px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-mono-tech tracking-widest mb-2">
+        SYSTEM TERMINATED
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-white glow-magenta tracking-wider">LÕI BỊ PHÁ HỦY</h2>
+      <p class="text-xs text-slate-400 font-mono-tech mt-1">Báo cáo hiệu suất phiên chiến đấu</p>
+
+      <div class="grid grid-cols-3 gap-2.5 my-5 bg-[#060811] p-3.5 rounded-xl border border-slate-800 font-mono-tech">
+        <div>
+          <div class="text-[10px] text-slate-400">WAVE ĐẠT</div>
+          <div id="overWaveText" class="text-xl font-extrabold text-cyan-400 mt-0.5">1</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400">VIRUS DIỆT</div>
+          <div id="overKillsText" class="text-xl font-extrabold text-fuchsia-400 mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400">CẮT MẠCH NỔ</div>
+          <div id="overOverloadsText" class="text-xl font-extrabold text-yellow-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <button id="btnRestartGame"
+        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-[#050811] font-extrabold text-base tracking-widest uppercase shadow-[0_0_20px_rgba(0,245,212,0.5)] active:scale-95 transition">
+        TÁI KHỞI ĐỘNG LÕI
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=1"></script>
+</body>
+</html>
