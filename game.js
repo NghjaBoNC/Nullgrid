@@ -59,8 +59,7 @@
       dashDirX: 1,
       dashDirY: 0,
       orbitAngle: 0,
-      gyroAngle: 0,
-      regenAccum: 0
+      gyroAngle: 0
     };
   }
 
@@ -166,7 +165,7 @@
   function startNewGame() {
     state.wave = 1;
     state.kills = 0;
-    state.data = 0;
+    state.data = 16; // Vốn khởi điểm để đủ mua sắm ngay sau Wave 1
     state.ownedMods = {};
     state.shopOffers = [];
     state.weapons = Array(6).fill(null);
@@ -181,7 +180,7 @@
     const p = state.player;
 
     state.mode = 'play';
-    state.waveTime = Math.min(CONFIG.MAX_WAVE_TIME, CONFIG.BASE_WAVE_TIME + (state.wave - 1) * 3);
+    state.waveTime = Math.min(CONFIG.MAX_WAVE_TIME, CONFIG.BASE_WAVE_TIME + (state.wave - 1) * 2);
     state.waveElapsed = 0;
 
     state.enemies = [];
@@ -202,7 +201,10 @@
     p.dashActive = 0;
     p.invuln = 0.8;
 
-    state.weapons.forEach(w => { if (w) w.timer = 0.15; });
+    // Lệch pha thời gian bắn ban đầu của 6 ô vũ khí
+    state.weapons.forEach((w, idx) => {
+      if (w) w.timer = 0.08 + idx * 0.14 + Math.random() * 0.18;
+    });
 
     updateDashUI();
     document.getElementById('startScreen').classList.add('hidden');
@@ -215,7 +217,16 @@
   // ==========================================
   // 4. HỆ THỐNG VŨ KHÍ TÍCH HỢP (5 GỐC + 4 FUSION)
   // ==========================================
-  function getNearestEnemies(x, y, maxRange, limit = 1) {
+  function jitterCd(cd) {
+    // Biến thiên ±16% tốc công mỗi phát bắn để tạo cảm giác hỗn loạn tự nhiên
+    return cd * (0.84 + Math.random() * 0.32);
+  }
+
+  function jitterAngle(ang, spread = 0.08) {
+    return ang + (Math.random() - 0.5) * spread;
+  }
+
+  function getNearestEnemies(x, y, maxRange, limit = 4) {
     const list = [];
     for (const e of state.enemies) {
       if (e.dead) continue;
@@ -255,7 +266,6 @@
       state.kills++;
       spawnParticles(e.x, e.y, e.color, 9, 150);
 
-      // Tính DATA rơi theo chỉ số dataMult & extraDataChance
       let dropVal = Math.max(1, Math.round(e.val * s.finalDataMult));
       if (s.extraDataChance > 0) {
         const guaranteed = Math.floor(s.extraDataChance);
@@ -269,7 +279,6 @@
         state.shards.push({ x: e.x, y: e.y, val: dropVal });
       }
 
-      // Hút máu khi diệt quái
       if (s.lifestealChance > 0 && Math.random() < s.lifestealChance) {
         const p = state.player;
         if (p.hp < p.maxHp) {
@@ -327,17 +336,16 @@
 
       wObj.timer = (wObj.timer || 0) - dt;
 
-      // 1. LASER (Xuyên thẳng)
+      // 1. LASER (Xuyên thẳng, chia mục tiêu theo từng ô + lệch góc)
       if (wObj.id === 'laser') {
         if (wObj.timer <= 0) {
-          const targets = getNearestEnemies(p.x, p.y, range, projCount);
-          if (targets.length === 0) continue;
-          wObj.timer = cd;
+          const pool = getNearestEnemies(p.x, p.y, range, Math.max(projCount, 4));
+          if (pool.length === 0) continue;
+          wObj.timer = jitterCd(cd);
 
           for (let k = 0; k < projCount; k++) {
-            const t = targets[k % targets.length];
-            const spread = Math.floor(k / targets.length) * 0.14;
-            const ang = Math.atan2(t.y - p.y, t.x - p.x) + spread;
+            const t = pool[(slot + k) % pool.length];
+            const ang = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.09);
             const ex = p.x + Math.cos(ang) * range;
             const ey = p.y + Math.sin(ang) * range;
             state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color, width: 4 * area, life: 0.16 });
@@ -351,15 +359,17 @@
         }
       }
 
-      // 2. QUỸ ĐẠO (Orbital Plasma)
+      // 2. QUỸ ĐẠO (Mỗi ô quay lệch tầng bán kính & tốc độ)
       else if (wObj.id === 'orbital') {
         if (wObj.timer <= 0) {
-          wObj.timer = cd;
-          const slotOffset = slot * 0.55;
+          wObj.timer = jitterCd(cd);
+          const slotSpeed = 1 + ((slot % 3) - 1) * 0.14;
+          const slotRange = range + ((slot % 2) * 22 - 11);
+          const slotOffset = slot * 1.05;
           for (let k = 0; k < projCount; k++) {
-            const ang = p.orbitAngle + slotOffset + (k * Math.PI * 2) / projCount;
-            const ox = p.x + Math.cos(ang) * range;
-            const oy = p.y + Math.sin(ang) * range;
+            const ang = p.orbitAngle * slotSpeed + slotOffset + (k * Math.PI * 2) / projCount;
+            const ox = p.x + Math.cos(ang) * slotRange;
+            const oy = p.y + Math.sin(ang) * slotRange;
             for (const e of state.enemies) {
               if (!e.dead && Math.hypot(e.x - ox, e.y - oy) <= e.r + 13 * area) {
                 dealDamage(e, dmg, color);
@@ -369,13 +379,13 @@
         }
       }
 
-      // 3. SÓNG XUNG KÍCH (Shockwave đẩy lùi + nổ lan)
+      // 3. SÓNG XUNG KÍCH (Đẩy lùi + nổ lan lệch nhịp)
       else if (wObj.id === 'shockwave') {
         if (wObj.timer <= 0) {
           const radius = range * area;
           const nearby = getNearestEnemies(p.x, p.y, radius * 1.05, 1);
           if (nearby.length === 0) continue;
-          wObj.timer = cd;
+          wObj.timer = jitterCd(cd);
 
           for (let k = 0; k < projCount; k++) {
             const rWave = radius * (1 + k * 0.18);
@@ -394,22 +404,24 @@
         }
       }
 
-      // 4. ĐẠN XUNG (Pulse Bullet)
+      // 4. ĐẠN XUNG (Pulse Bullet xả quạt hỗn loạn)
       else if (wObj.id === 'pulse') {
         if (wObj.timer <= 0) {
-          const targets = getNearestEnemies(p.x, p.y, range, 1);
-          if (targets.length === 0) continue;
-          wObj.timer = cd;
+          const pool = getNearestEnemies(p.x, p.y, range, 3);
+          if (pool.length === 0) continue;
+          wObj.timer = jitterCd(cd);
 
-          const baseAng = Math.atan2(targets[0].y - p.y, targets[0].x - p.x);
+          const target = pool[slot % pool.length];
+          const baseAng = jitterAngle(Math.atan2(target.y - p.y, target.x - p.x), 0.1);
           const pierce = wObj.tier >= 3 ? 2 : 1;
           for (let k = 0; k < projCount; k++) {
-            const spread = (k - (projCount - 1) / 2) * 0.11;
+            const spread = (k - (projCount - 1) / 2) * 0.12;
             const a = baseAng + spread;
+            const spd = 630 + (Math.random() - 0.5) * 60;
             state.bullets.push({
               x: p.x, y: p.y,
-              vx: Math.cos(a) * 650, vy: Math.sin(a) * 650,
-              dmg, color, life: range / 650 + 0.1, pierce, hitSet: new Set()
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              dmg, color, life: range / 620 + 0.1, pierce, hitSet: new Set()
             });
           }
         }
@@ -418,11 +430,11 @@
       // 5. HỒ QUANG SÉT (Arc Chain)
       else if (wObj.id === 'arc') {
         if (wObj.timer <= 0) {
-          const targets = getNearestEnemies(p.x, p.y, range, 1);
-          if (targets.length === 0) continue;
-          wObj.timer = cd;
+          const pool = getNearestEnemies(p.x, p.y, range, 3);
+          if (pool.length === 0) continue;
+          wObj.timer = jitterCd(cd);
 
-          const first = targets[0];
+          const first = pool[slot % pool.length];
           state.arcs.push({ x1: p.x, y1: p.y, x2: first.x, y2: first.y, color, life: 0.18 });
           dealDamage(first, dmg, color);
           fireChainLightning(first, dmg, 3 + (s.bonusProj || 0), 175 * area, color);
@@ -434,8 +446,9 @@
         if (wObj.timer <= 0) {
           wObj.timer = cd;
           const beamCount = 2 + (s.bonusProj || 0);
+          const slotOffset = slot * 0.4;
           for (let k = 0; k < beamCount; k++) {
-            const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
+            const ang = p.gyroAngle + slotOffset + (k * Math.PI * 2) / beamCount;
             const ex = p.x + Math.cos(ang) * range;
             const ey = p.y + Math.sin(ang) * range;
             for (const e of state.enemies) {
@@ -447,16 +460,16 @@
         }
       }
 
-      // 7. FUSION ĐỎ: PRISM STORM (Laser + Sét giật lan mỗi mục tiêu trúng)
+      // 7. FUSION ĐỎ: PRISM STORM
       else if (wObj.id === 'fusion_prism') {
         if (wObj.timer <= 0) {
-          const targets = getNearestEnemies(p.x, p.y, range, projCount);
-          if (targets.length === 0) continue;
-          wObj.timer = cd;
+          const pool = getNearestEnemies(p.x, p.y, range, Math.max(projCount, 3));
+          if (pool.length === 0) continue;
+          wObj.timer = jitterCd(cd);
 
           for (let k = 0; k < projCount; k++) {
-            const t = targets[k % targets.length];
-            const ang = Math.atan2(t.y - p.y, t.x - p.x) + k * 0.08;
+            const t = pool[(slot + k) % pool.length];
+            const ang = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.07);
             const ex = p.x + Math.cos(ang) * range;
             const ey = p.y + Math.sin(ang) * range;
             state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#ff2a55', width: 6, life: 0.2 });
@@ -471,7 +484,7 @@
         }
       }
 
-      // 8. FUSION ĐỎ: HỐ ĐEN (Hút quái + Nổ xung kích)
+      // 8. FUSION ĐỎ: HỐ ĐEN
       else if (wObj.id === 'fusion_singularity') {
         const pullRadius = range * area;
         for (const e of state.enemies) {
@@ -484,7 +497,7 @@
           }
         }
         if (wObj.timer <= 0) {
-          wObj.timer = cd;
+          wObj.timer = jitterCd(cd);
           state.rings.push({ x: p.x, y: p.y, r: pullRadius, maxR: 20, color: '#ff2a55', life: 0.3, maxLife: 0.3 });
           for (const e of state.enemies) {
             if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= pullRadius + e.r) {
@@ -494,14 +507,15 @@
         }
       }
 
-      // 9. FUSION ĐỎ: RAILGUN (Xả liên thanh tia xuyên giáp)
+      // 9. FUSION ĐỎ: RAILGUN
       else if (wObj.id === 'fusion_railgun') {
         if (wObj.timer <= 0) {
-          const targets = getNearestEnemies(p.x, p.y, range, 1);
-          if (targets.length === 0) continue;
-          wObj.timer = cd;
+          const pool = getNearestEnemies(p.x, p.y, range, 3);
+          if (pool.length === 0) continue;
+          wObj.timer = jitterCd(cd);
 
-          const baseAng = Math.atan2(targets[0].y - p.y, targets[0].x - p.x);
+          const target = pool[slot % pool.length];
+          const baseAng = jitterAngle(Math.atan2(target.y - p.y, target.x - p.x), 0.06);
           for (let k = 0; k < projCount; k++) {
             const ang = baseAng + (k - (projCount - 1) / 2) * 0.09;
             const ex = p.x + Math.cos(ang) * range;
@@ -536,33 +550,34 @@
       if (Math.hypot(x - p.x, y - p.y) > 580) break;
     }
 
-    const scale = 1 + (state.wave - 1) * 0.34 + Math.pow(Math.max(0, state.wave - 1), 2) * 0.05;
+    // Đường cong tăng máu mượt hơn để không bị đè bẹp ở mid-game
+    const scale = 1 + (state.wave - 1) * 0.24 + Math.pow(Math.max(0, state.wave - 1), 2) * 0.016;
     const spdMult = 1 + (s.enemySpeedMult || 0);
     const roll = Math.random();
 
     if (state.wave >= 4 && roll < 0.15) {
       state.enemies.push({
         type: 'shooter', x, y, r: 16,
-        hp: Math.round(36 * scale), speed: 80 * spdMult,
-        color: '#ffae00', dmg: Math.round(12 + state.wave * 1.2), val: 2, shootCd: 2.2, flash: 0
+        hp: Math.round(30 * scale), speed: 80 * spdMult,
+        color: '#ffae00', dmg: Math.round(11 + state.wave * 1.1), val: 3, shootCd: 2.3, flash: 0
       });
-    } else if (state.wave >= 3 && roll < 0.34) {
+    } else if (state.wave >= 3 && roll < 0.32) {
       state.enemies.push({
         type: 'tank', x, y, r: 22,
-        hp: Math.round(78 * scale), speed: 68 * spdMult,
-        color: '#ff00aa', dmg: Math.round(15 + state.wave * 1.5), val: 3, flash: 0
+        hp: Math.round(62 * scale), speed: 66 * spdMult,
+        color: '#ff00aa', dmg: Math.round(14 + state.wave * 1.3), val: 4, flash: 0
       });
-    } else if (state.wave >= 2 && roll < 0.56) {
+    } else if (state.wave >= 2 && roll < 0.54) {
       state.enemies.push({
         type: 'swift', x, y, r: 12,
-        hp: Math.round(18 * scale), speed: 155 * spdMult,
-        color: '#39ff14', dmg: Math.round(9 + state.wave), val: 1, flash: 0
+        hp: Math.round(14 * scale), speed: 150 * spdMult,
+        color: '#39ff14', dmg: Math.round(8 + state.wave * 0.9), val: 2, flash: 0
       });
     } else {
       state.enemies.push({
         type: 'drone', x, y, r: 14,
-        hp: Math.round(22 * scale), speed: (112 + Math.min(55, state.wave * 4)) * spdMult,
-        color: '#ff2a55', dmg: Math.round(10 + state.wave), val: 1, flash: 0
+        hp: Math.round(18 * scale), speed: (110 + Math.min(50, state.wave * 3.5)) * spdMult,
+        color: '#ff2a55', dmg: Math.round(9 + state.wave * 0.9), val: 2, flash: 0
       });
     }
   }
@@ -620,7 +635,6 @@
     p.invuln = Math.max(0, p.invuln - dt);
     state.shake = Math.max(0, state.shake - dt * 35);
 
-    // Hồi máu / tự rút máu (Uranium Core dừng ở 1 HP)
     const netRegen = (s.regen || 0) - (s.selfDrain || 0);
     if (netRegen !== 0) {
       p.hp += netRegen * dt;
@@ -628,7 +642,6 @@
       if (p.hp > p.maxHp) p.hp = p.maxHp;
     }
 
-    // Hồi Dash
     if (p.dashCharges < p.maxDash) {
       p.dashRecharge += dt;
       if (p.dashRecharge >= s.finalDashCd) {
@@ -638,7 +651,6 @@
       }
     }
 
-    // Di chuyển
     let mx = input.moveX;
     let my = input.moveY;
     const kx = (input.keys['KeyD'] || input.keys['ArrowRight'] ? 1 : 0) -
@@ -666,21 +678,19 @@
     p.x = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.x));
     p.y = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.y));
 
-    // Nhịp spawn quái: 5s đầu thở được, sau đó tăng dần & nhân theo Swarm Beacon
+    // Nhịp spawn quái đều hơn để farm đủ từ đầu và không bị ngợp ở giữa game
     spawnTimer -= dt;
     if (spawnTimer <= 0 && state.enemies.length < CONFIG.MAX_ENEMIES) {
-      const baseInterval = state.waveElapsed < 5
-        ? 1.35
-        : Math.max(0.22, 0.88 - state.wave * 0.045);
+      const baseInterval = state.waveElapsed < 4
+        ? 0.95
+        : Math.max(0.30, 0.76 - state.wave * 0.032);
       spawnTimer = baseInterval / s.finalEnemyCountMult;
-      const batch = state.waveElapsed < 5 ? 1 : (1 + Math.floor(state.wave / 4));
+      const batch = state.waveElapsed < 4 ? 1 : (1 + Math.floor(state.wave / 5));
       for (let i = 0; i < batch; i++) spawnEnemy();
     }
 
-    // Bắn vũ khí tích hợp
     updateWeapons(dt);
 
-    // Cập nhật đạn Pulse
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
       b.x += b.vx * dt;
@@ -705,7 +715,6 @@
       }
     }
 
-    // Cập nhật quái
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.dead) {
@@ -736,7 +745,6 @@
       }
     }
 
-    // Đạn quái
     for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
       const eb = state.enemyBullets[i];
       eb.x += eb.vx * dt;
@@ -753,7 +761,6 @@
       }
     }
 
-    // Hút mảnh DATA
     for (let i = state.shards.length - 1; i >= 0; i--) {
       const sh = state.shards[i];
       const dx = p.x - sh.x;
@@ -769,7 +776,6 @@
       }
     }
 
-    // Hiệu ứng hình ảnh
     for (let i = state.beams.length - 1; i >= 0; i--) {
       state.beams[i].life -= dt;
       if (state.beams[i].life <= 0) state.beams.splice(i, 1);
@@ -798,7 +804,6 @@
       if (state.floatTexts[i].life <= 0) state.floatTexts.splice(i, 1);
     }
 
-    // Cập nhật HUD
     document.getElementById('hpFill').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
     document.getElementById('hpText').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
     document.getElementById('hudData').textContent = state.data;
@@ -827,7 +832,6 @@
     ctx.scale(CONFIG.CAM_ZOOM, CONFIG.CAM_ZOOM);
     ctx.translate(-p.x, -p.y);
 
-    // Lưới nền
     ctx.strokeStyle = 'rgba(0, 243, 255, 0.07)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -839,7 +843,6 @@
     }
     ctx.stroke();
 
-    // Viền đấu trường
     ctx.strokeStyle = '#00f3ff';
     ctx.lineWidth = 4;
     ctx.shadowColor = '#00f3ff';
@@ -847,7 +850,6 @@
     ctx.strokeRect(0, 0, CONFIG.ARENA_SIZE, CONFIG.ARENA_SIZE);
     ctx.shadowBlur = 0;
 
-    // Mảnh DATA
     ctx.fillStyle = '#39ff14';
     for (const sh of state.shards) {
       ctx.beginPath();
@@ -859,7 +861,6 @@
       ctx.fill();
     }
 
-    // Quái vật
     for (const e of state.enemies) {
       ctx.save();
       ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.color;
@@ -889,7 +890,6 @@
       ctx.restore();
     }
 
-    // Vẽ Hạt Quỹ Đạo & Tia Twin Gyro liên tục quanh người chơi
     const projCount = Math.max(1, 1 + (s.bonusProj || 0));
     for (let slot = 0; slot < 6; slot++) {
       const wObj = state.weapons[slot];
@@ -899,11 +899,13 @@
       const range = def.range * s.finalRangeMult;
 
       if (wObj.id === 'orbital') {
-        const slotOffset = slot * 0.55;
+        const slotSpeed = 1 + ((slot % 3) - 1) * 0.14;
+        const slotRange = range + ((slot % 2) * 22 - 11);
+        const slotOffset = slot * 1.05;
         for (let k = 0; k < projCount; k++) {
-          const ang = p.orbitAngle + slotOffset + (k * Math.PI * 2) / projCount;
-          const ox = p.x + Math.cos(ang) * range;
-          const oy = p.y + Math.sin(ang) * range;
+          const ang = p.orbitAngle * slotSpeed + slotOffset + (k * Math.PI * 2) / projCount;
+          const ox = p.x + Math.cos(ang) * slotRange;
+          const oy = p.y + Math.sin(ang) * slotRange;
           ctx.save();
           ctx.fillStyle = color;
           ctx.shadowColor = color;
@@ -915,8 +917,9 @@
         }
       } else if (wObj.id === 'fusion_gyro') {
         const beamCount = 2 + (s.bonusProj || 0);
+        const slotOffset = slot * 0.4;
         for (let k = 0; k < beamCount; k++) {
-          const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
+          const ang = p.gyroAngle + slotOffset + (k * Math.PI * 2) / beamCount;
           const ex = p.x + Math.cos(ang) * range;
           const ey = p.y + Math.sin(ang) * range;
           ctx.save();
@@ -945,7 +948,6 @@
       }
     }
 
-    // Vòng sóng xung kích (Shockwave)
     for (const rg of state.rings) {
       ctx.save();
       ctx.strokeStyle = rg.color;
@@ -957,7 +959,6 @@
       ctx.restore();
     }
 
-    // Tia Laser & Railgun
     for (const bm of state.beams) {
       ctx.save();
       ctx.strokeStyle = bm.color;
@@ -971,7 +972,6 @@
       ctx.restore();
     }
 
-    // Hồ quang sét (Arc)
     for (const ac of state.arcs) {
       ctx.save();
       ctx.strokeStyle = ac.color;
@@ -988,7 +988,6 @@
       ctx.restore();
     }
 
-    // Đạn Pulse & Đạn Quái
     for (const b of state.bullets) {
       ctx.fillStyle = b.color;
       ctx.beginPath();
@@ -1002,7 +1001,6 @@
       ctx.fill();
     }
 
-    // Nhân vật chính
     ctx.save();
     ctx.fillStyle = (p.invuln > 0 && Math.floor(p.invuln * 20) % 2) ? '#ffffff' : '#00f3ff';
     ctx.shadowColor = '#00f3ff';
@@ -1015,7 +1013,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Hạt nổ & chữ sát thương
     for (const pt of state.particles) {
       ctx.fillStyle = pt.color;
       ctx.globalAlpha = Math.max(0, pt.life * 2.5);
@@ -1032,7 +1029,6 @@
 
     ctx.restore();
 
-    // Joystick cảm ứng
     if (input.joyActive && state.mode === 'play') {
       ctx.save();
       ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
