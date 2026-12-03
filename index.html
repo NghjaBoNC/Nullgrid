@@ -1,244 +1,1003 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NULLGRID — Neon Cyber-Arena Roguelite</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=1" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NULLGRID</title>
+<style>
+  :root {
+    --bg: #05050a;
+    --cyan: #00f3ff;
+    --magenta: #ff00aa;
+    --lime: #39ff14;
+    --amber: #ffae00;
+    --red: #ff2a55;
+    --text: #e6f1ff;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hp-bar {
+    width: 155px;
+    height: 16px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+  }
+  #hpFill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--red), var(--magenta));
+    box-shadow: 0 0 10px var(--magenta);
+    transition: width 0.08s linear;
+  }
+  #hpText {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    text-shadow: 0 1px 2px #000;
+  }
+  .stat-pill {
+    background: rgba(8, 12, 22, 0.85);
+    border: 1px solid rgba(0, 243, 255, 0.3);
+    padding: 4px 9px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .wave-center {
+    text-align: center;
+  }
+  #waveLabel {
+    font-size: 11px;
+    color: var(--cyan);
+    letter-spacing: 1.5px;
+    font-weight: 800;
+  }
+  #waveTimer {
+    font-size: 26px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 12px var(--cyan);
+  }
+
+  /* DASH BUTTON */
+  #dashBtn {
+    position: fixed;
+    right: 22px;
+    bottom: 26px;
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,243,255,0.2) 0%, rgba(5,5,10,0.92) 75%);
+    border: 2px solid var(--cyan);
+    box-shadow: 0 0 16px rgba(0, 243, 255, 0.4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 12;
+  }
+  #dashBtn:active { transform: scale(0.92); }
+  #dashBtn.empty {
+    border-color: #334;
+    box-shadow: none;
+    opacity: 0.5;
+  }
+  #dashBtn span { font-size: 12px; font-weight: 900; color: var(--cyan); }
+  #dashDots { font-size: 10px; color: var(--amber); margin-top: 2px; }
+
+  /* OVERLAYS */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 6, 14, 0.92);
+    backdrop-filter: blur(5px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 30;
+  }
+  .hidden { display: none !important; }
+
+  .logo {
+    font-size: 42px;
+    font-weight: 900;
+    letter-spacing: 5px;
+    color: var(--cyan);
+    text-shadow: 2px 0 var(--magenta), -2px 0 var(--lime);
+    margin-bottom: 8px;
+  }
+  .sub {
+    font-size: 12px;
+    color: #7f91b5;
+    margin-bottom: 24px;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .btn {
+    background: linear-gradient(90deg, var(--cyan), #0099ff);
+    color: #03060d;
+    border: none;
+    padding: 13px 28px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    border-radius: 4px;
+    box-shadow: 0 0 18px rgba(0, 243, 255, 0.45);
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(0.96); }
+
+  /* SHOP */
+  .shop-top {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .shop-top h2 {
+    font-size: 16px;
+    color: var(--cyan);
+  }
+  .data-tag {
+    border: 1px solid var(--lime);
+    background: rgba(57, 255, 20, 0.12);
+    color: var(--lime);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .cards {
+    width: 100%;
+    max-width: 420px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: rgba(12, 17, 30, 0.95);
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    border-radius: 6px;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+  }
+  .card.bought {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .card-icon { font-size: 24px; margin-bottom: 6px; }
+  .card-name { font-size: 11px; font-weight: 800; margin-bottom: 6px; }
+  .card-desc { font-size: 10px; color: #a5b4d4; line-height: 1.4; flex: 1; margin-bottom: 10px; }
+  .card-cost {
+    width: 100%;
+    padding: 5px 0;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 900;
+    background: rgba(57, 255, 20, 0.15);
+    color: var(--lime);
+    border: 1px solid rgba(57, 255, 20, 0.4);
+  }
+  .shop-foot {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    gap: 10px;
+  }
+  .btn-reroll {
+    flex: 1;
+    background: rgba(255, 174, 0, 0.12);
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    font-weight: 800;
+    font-size: 12px;
+    border-radius: 4px;
+    padding: 12px;
+  }
+  .stats-line {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin-bottom: 14px;
+    font-size: 11px;
+    color: #9fb0d1;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
 </head>
-<body class="relative w-full h-full overflow-hidden select-none">
+<body>
 
-  <canvas id="gameCanvas" class="block w-full h-full"></canvas>
-  <div class="scanlines fixed inset-0 z-10"></div>
+<canvas id="gameCanvas"></canvas>
 
-  <button id="btnMute" aria-label="Bật/Tắt Âm Thanh"
-    class="fixed top-3 right-3 z-50 w-10 h-10 rounded-xl bg-[#0c0f1d]/85 backdrop-blur-md border border-cyan-400/40 flex items-center justify-center text-cyan-300 active:scale-90 transition shadow-lg">
-    <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
-    </svg>
-    <svg id="iconSoundOff" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
-    </svg>
-  </button>
-
-  <!-- IN-GAME HUD -->
-  <div id="hudLayer" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between p-3 sm:p-5">
-    <div class="flex items-start justify-between gap-2 pr-12">
-      <div class="flex flex-col gap-1.5 min-w-[145px] sm:min-w-[190px] bg-[#0a0d18]/80 backdrop-blur-md p-2.5 rounded-xl border border-slate-800/90">
-        <div class="flex items-center justify-between text-xs font-mono-tech">
-          <span class="text-rose-400 font-bold tracking-wider">CORE HP</span>
-          <span id="hudHpText" class="text-white font-bold">100/100</span>
-        </div>
-        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-rose-500/30">
-          <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-600 via-pink-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
-        </div>
-        <div class="flex items-center justify-between pt-0.5 text-xs font-mono-tech">
-          <div class="flex items-center gap-1 text-emerald-400 font-bold">
-            <span class="inline-block w-2 h-2 rotate-45 bg-emerald-400 shadow-[0_0_8px_#00ff87]"></span>
-            <span id="hudShardsText">0</span>
-          </div>
-          <div class="text-cyan-300/90">
-            LV.<span id="hudLevelText" class="font-bold">1</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-col items-center bg-[#0a0d18]/80 backdrop-blur-md px-3.5 py-2 rounded-xl border border-cyan-500/30">
-        <div id="hudWaveLabel" class="text-[11px] sm:text-xs font-mono-tech tracking-widest text-cyan-400 font-bold uppercase">WAVE 1</div>
-        <div id="hudTimerText" class="text-xl sm:text-2xl font-mono-tech font-extrabold text-white leading-tight">25.0</div>
-      </div>
-
-      <div class="hidden sm:flex flex-col items-end bg-[#0a0d18]/80 backdrop-blur-md px-3 py-2 rounded-xl border border-slate-800">
-        <span class="text-[10px] font-mono-tech text-slate-400 uppercase">VIRUS PURGED</span>
-        <span id="hudKillsText" class="text-sm font-mono-tech font-bold text-fuchsia-400">0</span>
-      </div>
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-col">
+    <div class="hp-bar">
+      <div id="hpFill" style="width:100%"></div>
+      <div id="hpText">100 / 100</div>
     </div>
-
-    <div id="combatBanner" class="self-center my-auto pointer-events-none opacity-0 transition-opacity duration-200 text-center">
-      <div id="combatBannerTitle" class="text-2xl sm:text-4xl font-extrabold tracking-widest text-cyan-300 glow-cyan italic">ARC OVERLOAD!</div>
-      <div id="combatBannerSub" class="text-xs sm:text-sm font-mono-tech text-yellow-300 mt-0.5">+28% TRUE SHOCK DMG</div>
-    </div>
-
-    <div class="flex items-end justify-between w-full pb-2 sm:pb-4">
-      <div class="text-[11px] font-mono-tech text-slate-400/75 bg-[#0a0d18]/60 px-2.5 py-1.5 rounded-lg border border-slate-800/60">
-        <span class="hidden md:inline">WASD: Di chuyển • SPACE: Lướt Cắt Mạch</span>
-        <span class="md:hidden">Chạm & kéo bên trái để di chuyển</span>
-      </div>
-
-      <button id="btnDash"
-        class="pointer-events-auto relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#09131c]/90 backdrop-blur-md border-2 border-cyan-400 flex flex-col items-center justify-center shadow-[0_0_25px_rgba(0,245,212,0.4)] active:scale-90 transition-transform dash-ready-ring">
-        <svg class="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(0,245,212,0.15)" stroke-width="5" />
-          <circle id="dashCooldownCircle" cx="50" cy="50" r="45" fill="none" stroke="#00f5d4" stroke-width="5"
-            stroke-dasharray="282.7" stroke-dashoffset="0" stroke-linecap="round" />
-        </svg>
-        <span class="text-sm sm:text-base font-extrabold tracking-wider text-cyan-300 glow-cyan">DASH</span>
-        <span id="dashChargesText" class="text-[10px] font-mono-tech text-yellow-300 font-bold mt-0.5">2/2</span>
-      </button>
+    <div style="display:flex; gap:6px;">
+      <div class="stat-pill" style="color:var(--lime)">DATA: <span id="hudData">0</span></div>
+      <div class="stat-pill" style="color:var(--magenta)">KILL: <span id="hudKills">0</span></div>
     </div>
   </div>
 
-  <!-- START SCREEN -->
-  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#06070d]/85 backdrop-blur-sm">
-    <div class="w-full max-w-md bg-[#0b0e1a]/95 rounded-2xl p-6 sm:p-7 box-neon-cyan relative overflow-hidden">
-      <div class="absolute top-0 left-0 w-16 h-16 border-t-2 border-l-2 border-cyan-400 rounded-tl-2xl pointer-events-none"></div>
-      <div class="absolute bottom-0 right-0 w-16 h-16 border-b-2 border-r-2 border-fuchsia-500 rounded-br-2xl pointer-events-none"></div>
-
-      <div class="text-center">
-        <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-mono-tech tracking-widest mb-3">
-          CYBER-ARENA SURVIVAL
-        </div>
-        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-widest text-white glow-cyan italic">
-          NULL<span class="text-cyan-400">GRID</span>
-        </h1>
-        <p class="text-xs sm:text-sm text-slate-400 mt-1.5 font-mono-tech">Thanh trừng lõi dữ liệu • Khép vòng cắt mạch</p>
-      </div>
-
-      <div class="mt-6 space-y-3 bg-[#060811] p-4 rounded-xl border border-slate-800/90 text-xs sm:text-sm">
-        <div class="flex items-start gap-3">
-          <span class="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 flex items-center justify-center font-mono-tech font-bold shrink-0">01</span>
-          <p class="text-slate-200 leading-relaxed"><strong class="text-cyan-300">Sinh tồn & Tự động xạ kích:</strong> Di chuyển né đàn virus và thu thập mảnh Data Shard xanh lục.</p>
-        </div>
-        <div class="flex items-start gap-3">
-          <span class="w-6 h-6 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-300 flex items-center justify-center font-mono-tech font-bold shrink-0">02</span>
-          <p class="text-slate-200 leading-relaxed"><strong class="text-fuchsia-400">Lướt Cắt Mạch (Tether Dash):</strong> Bấm <span class="text-yellow-300 font-mono-tech">DASH</span> để lại vệt laser; khép thành <span class="text-cyan-300">vòng kín</span> sẽ kích nổ <strong class="text-yellow-300">28% Máu Tối Đa</strong> toàn bộ quái bên trong!</p>
-        </div>
-        <div class="flex items-start gap-3">
-          <span class="w-6 h-6 rounded-lg bg-yellow-500/20 border border-yellow-400/50 text-yellow-300 flex items-center justify-center font-mono-tech font-bold shrink-0">03</span>
-          <p class="text-slate-200 leading-relaxed"><strong class="text-yellow-300">Lõi Mạch 3x3 (Core Matrix):</strong> Lắp Chip Vũ Khí cạnh Chip Khuếch Đại giữa mỗi wave & hợp thể lên Tier 3.</p>
-        </div>
-      </div>
-
-      <button id="btnStartGame"
-        class="mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 text-[#050811] font-extrabold text-base sm:text-lg tracking-widest uppercase shadow-[0_0_25px_rgba(0,245,212,0.55)] hover:brightness-110 active:scale-95 transition">
-        KHỞI CHẠY HỆ THỐNG
-      </button>
-    </div>
+  <div class="wave-center">
+    <div id="waveLabel">WAVE 1</div>
+    <div id="waveTimer">20</div>
   </div>
 
-  <!-- 3x3 CORE MATRIX SHOP SCREEN -->
-  <div id="shopScreen" class="fixed inset-0 z-30 hidden flex-col bg-[#06070d]/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5">
-    <div class="w-full max-w-2xl mx-auto flex flex-col gap-3 my-auto">
-      <div class="flex items-center justify-between bg-[#0c1020] p-3 rounded-xl border border-cyan-500/40 pr-12 sm:pr-14">
-        <div>
-          <div class="text-[11px] font-mono-tech text-cyan-400 tracking-widest uppercase">WAVE <span id="shopWaveCleared">1</span> HOÀN TẤT</div>
-          <h2 class="text-lg sm:text-xl font-extrabold text-white tracking-wide">LÕI MẠCH <span class="text-cyan-400">3x3</span></h2>
-        </div>
-        <div class="bg-[#060811] px-3 py-1.5 rounded-lg border border-emerald-500/40 flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rotate-45 bg-emerald-400 shadow-[0_0_8px_#00ff87]"></span>
-          <span id="shopShardsText" class="font-mono-tech font-extrabold text-emerald-400 text-base sm:text-lg">0</span>
-        </div>
-      </div>
+  <div class="hud-col" style="align-items:flex-end;">
+    <div class="stat-pill" style="color:var(--cyan); font-size:11px;" id="hudDps">DMG: 15</div>
+  </div>
+</div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
-        <div class="sm:col-span-7 bg-[#0a0d19] p-3.5 rounded-2xl border border-slate-800 flex flex-col items-center justify-center relative">
-          <div class="w-full flex items-center justify-between text-[11px] font-mono-tech text-slate-400 mb-2">
-            <span>SƠ ĐỒ CỘNG HƯỞNG</span>
-            <span class="text-cyan-300">Chạm 2 chip giống nhau để Hợp Thể</span>
-          </div>
-          <div class="relative w-full max-w-[270px] aspect-square">
-            <svg id="synergySvg" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 300 300"></svg>
-            <div id="coreGridContainer" class="grid grid-cols-3 grid-rows-3 gap-2.5 w-full h-full relative z-20"></div>
-          </div>
-          <div class="w-full mt-3 pt-2.5 border-t border-slate-800/90 flex items-center justify-between text-xs font-mono-tech">
-            <span class="text-slate-400">HP: <strong id="shopHpStat" class="text-rose-400">100/100</strong></span>
-            <button id="btnRepairCore"
-              class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 hover:bg-rose-500/30 active:scale-95 transition text-[11px] font-bold">
-              +25 HP (<span id="repairCostText">8</span> ◈)
-            </button>
-          </div>
-        </div>
+<!-- DASH -->
+<div id="dashBtn" class="hidden">
+  <span>DASH</span>
+  <div id="dashDots">⚡⚡</div>
+</div>
 
-        <div class="sm:col-span-5 bg-[#0a0d19] p-3.5 rounded-2xl border border-slate-800 flex flex-col justify-between">
-          <div id="inspectorEmpty" class="my-auto text-center py-4">
-            <div class="text-cyan-400/60 font-mono-tech text-xs mb-1">[ CHƯA CHỌN Ô MẠCH ]</div>
-            <p class="text-xs text-slate-400 leading-relaxed">Mua chip bên dưới để tự động gắn vào Lõi, hoặc chạm vào chip trên lưới để <span class="text-yellow-300">Hợp thể / Hoán đổi / Bán</span>.</p>
-          </div>
+<!-- START -->
+<div id="startScreen" class="overlay">
+  <div class="logo">NULLGRID</div>
+  <div class="sub">v0.1 BASE // NEON ARENA SURVIVAL<br>Kéo nửa trái màn hình để chạy • Tự động bắn mục tiêu gần nhất</div>
+  <button class="btn" id="startBtn">BẮT ĐẦU</button>
+</div>
 
-          <div id="inspectorDetail" class="hidden flex-col justify-between h-full gap-2">
-            <div>
-              <div class="flex items-center justify-between">
-                <span id="inspTierBadge" class="px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">TIER 1</span>
-                <span id="inspCategory" class="text-[10px] font-mono-tech text-fuchsia-400 uppercase">VŨ KHÍ</span>
-              </div>
-              <h3 id="inspName" class="text-base font-bold text-white mt-1.5">Pulse Blaster</h3>
-              <p id="inspDesc" class="text-xs text-slate-300 mt-1 leading-relaxed">Bắn đạn plasma tốc độ cao.</p>
-              <div id="inspBuffs" class="mt-2 text-[11px] font-mono-tech text-emerald-400 bg-emerald-950/30 border border-emerald-500/30 rounded-lg p-2">Cộng hưởng: +0%</div>
-            </div>
-
-            <div class="flex gap-2 pt-2">
-              <button id="btnSellChip"
-                class="flex-1 py-2 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 font-mono-tech text-xs font-bold active:scale-95 transition">
-                BÁN (+<span id="inspSellValue">5</span> ◈)
-              </button>
-              <button id="btnDeselectSlot"
-                class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 font-mono-tech text-xs font-bold active:scale-95 transition">
-                ĐÓNG
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-[#0a0d19] p-3.5 rounded-2xl border border-slate-800">
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-xs font-mono-tech font-bold text-yellow-300 tracking-wider uppercase">KHO CHIP NÂNG CẤP</span>
-          <div class="flex items-center gap-2">
-            <button id="btnLockShop"
-              class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-300 font-mono-tech text-xs font-bold active:scale-95 transition">
-              🔓 KHÓA
-            </button>
-            <button id="btnRerollShop"
-              class="px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-mono-tech text-xs font-bold active:scale-95 transition">
-              ↻ LÀM MỚI (<span id="rerollCostText">5</span> ◈)
-            </button>
-          </div>
-        </div>
-        <div id="shopCardsContainer" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
-      </div>
-
-      <button id="btnNextWave"
-        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-amber-400 text-white font-extrabold text-base sm:text-lg tracking-widest uppercase shadow-[0_0_25px_rgba(255,0,127,0.45)] hover:brightness-110 active:scale-95 transition">
-        TIẾP TỤC WAVE <span id="nextWaveNum">2</span> ▶
-      </button>
-    </div>
+<!-- SHOP -->
+<div id="shopScreen" class="overlay hidden">
+  <div class="shop-top">
+    <h2 id="shopTitle">WAVE 1 XONG</h2>
+    <div class="data-tag">DATA: <span id="shopData">0</span></div>
   </div>
 
-  <!-- GAME OVER SCREEN -->
-  <div id="gameOverScreen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-[#06070d]/90 backdrop-blur-md">
-    <div class="w-full max-w-md bg-[#0b0e1a] rounded-2xl p-6 box-neon-magenta text-center">
-      <div class="inline-block px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-mono-tech tracking-widest mb-2">
-        SYSTEM TERMINATED
-      </div>
-      <h2 class="text-3xl sm:text-4xl font-extrabold text-white glow-magenta tracking-wider">LÕI BỊ PHÁ HỦY</h2>
-      <p class="text-xs text-slate-400 font-mono-tech mt-1">Báo cáo hiệu suất phiên chiến đấu</p>
-
-      <div class="grid grid-cols-3 gap-2.5 my-5 bg-[#060811] p-3.5 rounded-xl border border-slate-800 font-mono-tech">
-        <div>
-          <div class="text-[10px] text-slate-400">WAVE ĐẠT</div>
-          <div id="overWaveText" class="text-xl font-extrabold text-cyan-400 mt-0.5">1</div>
-        </div>
-        <div>
-          <div class="text-[10px] text-slate-400">VIRUS DIỆT</div>
-          <div id="overKillsText" class="text-xl font-extrabold text-fuchsia-400 mt-0.5">0</div>
-        </div>
-        <div>
-          <div class="text-[10px] text-slate-400">CẮT MẠCH NỔ</div>
-          <div id="overOverloadsText" class="text-xl font-extrabold text-yellow-300 mt-0.5">0</div>
-        </div>
-      </div>
-
-      <button id="btnRestartGame"
-        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-[#050811] font-extrabold text-base tracking-widest uppercase shadow-[0_0_20px_rgba(0,245,212,0.5)] active:scale-95 transition">
-        TÁI KHỞI ĐỘNG LÕI
-      </button>
-    </div>
+  <div class="stats-line" id="statsLine">
+    <span>DMG: 15</span>
+    <span>SPD: 2.8/s</span>
+    <span>TIA: 1</span>
+    <span>HP: 100/100</span>
   </div>
 
-  <script type="module" src="./src/main.js?v=1"></script>
+  <div class="cards" id="shopCards"></div>
+
+  <div class="shop-foot">
+    <button class="btn-reroll" id="rerollBtn">ĐỔI (5)</button>
+    <button class="btn" style="flex:2;" id="nextWaveBtn">WAVE TIẾP ▶</button>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOverScreen" class="overlay hidden">
+  <div class="logo" style="color:var(--red); font-size:34px;">SYSTEM CRASH</div>
+  <div class="sub" id="overStats">WAVE: 1 | KILLS: 0</div>
+  <button class="btn" id="restartBtn">CHƠI LẠI</button>
+</div>
+
+<script>
+(() => {
+  // ==========================================
+  // 1. CONFIG (DỄ DÀNG CHỈNH THÔNG SỐ TẠI ĐÂY)
+  // ==========================================
+  const CONFIG = {
+    ARENA_SIZE: 1600,
+    GRID_STEP: 80,
+    CAM_ZOOM: 0.65,
+    BASE_WAVE_TIME: 20,
+    MAX_WAVE_TIME: 40,
+    MAX_ENEMIES: 140,
+    SPAWN_DIST_MIN: 760,
+    SPAWN_DIST_MAX: 960
+  };
+
+  // ==========================================
+  // 2. NÂNG CẤP TRONG SHOP
+  // ==========================================
+  const UPGRADES = [
+    {
+      id: 'dmg', name: 'Overclock', icon: '⚡', color: '#00f3ff', cost: 8,
+      desc: '+25% Sát thương đạn.',
+      apply(p) { p.dmg = Math.round(p.dmg * 1.25); }
+    },
+    {
+      id: 'rate', name: 'Rapid Fire', icon: '🔥', color: '#ffae00', cost: 8,
+      desc: '+22% Tốc độ bắn.',
+      apply(p) { p.fireRate = +(p.fireRate * 1.22).toFixed(2); }
+    },
+    {
+      id: 'multi', name: 'Split Shot', icon: '🔱', color: '#ff00aa', cost: 14,
+      desc: '+1 Tia đạn bắn ra mỗi lần.',
+      apply(p) { p.projCount += 1; }
+    },
+    {
+      id: 'hp', name: 'Nano Armor', icon: '🛡️', color: '#39ff14', cost: 7,
+      desc: '+25 Máu tối đa & Hồi 35 HP.',
+      apply(p) { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 35); }
+    },
+    {
+      id: 'speed', name: 'Thruster', icon: '💨', color: '#00f3ff', cost: 7,
+      desc: '+15% Tốc chạy & Hồi Dash nhanh.',
+      apply(p) { p.speed = Math.round(p.speed * 1.15); p.dashCd = Math.max(1.0, p.dashCd * 0.85); }
+    },
+    {
+      id: 'range', name: 'Sensor+', icon: '📡', color: '#39ff14', cost: 6,
+      desc: '+20% Tầm bắn & +45% Tầm hút DATA.',
+      apply(p) { p.range = Math.round(p.range * 1.2); p.pickupRange = Math.round(p.pickupRange * 1.45); }
+    }
+  ];
+
+  // ==========================================
+  // 3. CANVAS & STATE
+  // ==========================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const state = {
+    mode: 'start',
+    wave: 1,
+    waveTime: CONFIG.BASE_WAVE_TIME,
+    kills: 0,
+    data: 0,
+    rerollCost: 5,
+    shake: 0,
+    offers: [],
+    player: {},
+    enemies: [],
+    bullets: [],
+    shards: [],
+    particles: [],
+    floatTexts: []
+  };
+
+  function resetPlayer() {
+    state.player = {
+      x: CONFIG.ARENA_SIZE / 2,
+      y: CONFIG.ARENA_SIZE / 2,
+      r: 16,
+      hp: 100,
+      maxHp: 100,
+      speed: 245,
+      dmg: 15,
+      fireRate: 2.8,
+      fireTimer: 0,
+      projCount: 1,
+      range: 430,
+      pickupRange: 150,
+      invuln: 0,
+      dashCharges: 2,
+      maxDash: 2,
+      dashCd: 2.4,
+      dashRecharge: 0,
+      dashActive: 0,
+      dashDirX: 1,
+      dashDirY: 0
+    };
+  }
+
+  // ==========================================
+  // 4. INPUT (JOYSTICK CẢM ỨNG + BÀN PHÍM)
+  // ==========================================
+  const input = {
+    joyActive: false,
+    joyId: null,
+    startX: 0,
+    startY: 0,
+    moveX: 0,
+    moveY: 0,
+    keys: {}
+  };
+
+  window.addEventListener('keydown', e => {
+    input.keys[e.code] = true;
+    if (e.code === 'Space' && state.mode === 'play') triggerDash();
+  });
+  window.addEventListener('keyup', e => { input.keys[e.code] = false; });
+
+  canvas.addEventListener('touchstart', e => {
+    if (state.mode !== 'play') return;
+    for (const t of e.changedTouches) {
+      if (!input.joyActive && t.clientX < W * 0.65) {
+        input.joyActive = true;
+        input.joyId = t.identifier;
+        input.startX = t.clientX;
+        input.startY = t.clientY;
+      }
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', e => {
+    if (state.mode !== 'play') return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (input.joyActive && t.identifier === input.joyId) {
+        const dx = t.clientX - input.startX;
+        const dy = t.clientY - input.startY;
+        const dist = Math.hypot(dx, dy);
+        const maxR = 46;
+        if (dist > 4) {
+          const power = Math.min(dist, maxR) / maxR;
+          input.moveX = (dx / dist) * power;
+          input.moveY = (dy / dist) * power;
+        } else {
+          input.moveX = 0;
+          input.moveY = 0;
+        }
+      }
+    }
+  }, { passive: false });
+
+  function releaseTouch(e) {
+    for (const t of e.changedTouches) {
+      if (input.joyActive && t.identifier === input.joyId) {
+        input.joyActive = false;
+        input.joyId = null;
+        input.moveX = 0;
+        input.moveY = 0;
+      }
+    }
+  }
+  canvas.addEventListener('touchend', releaseTouch);
+  canvas.addEventListener('touchcancel', releaseTouch);
+
+  const dashBtn = document.getElementById('dashBtn');
+  dashBtn.addEventListener('touchstart', e => {
+    e.stopPropagation();
+    if (state.mode === 'play') triggerDash();
+  });
+  dashBtn.addEventListener('click', () => {
+    if (state.mode === 'play') triggerDash();
+  });
+
+  function triggerDash() {
+    const p = state.player;
+    if (p.dashCharges <= 0 || p.dashActive > 0) return;
+    p.dashCharges--;
+    p.dashActive = 0.2;
+    p.invuln = Math.max(p.invuln, 0.32);
+
+    const len = Math.hypot(input.moveX, input.moveY);
+    if (len > 0.1) {
+      p.dashDirX = input.moveX / len;
+      p.dashDirY = input.moveY / len;
+    }
+    spawnParticles(p.x, p.y, '#00f3ff', 12, 180);
+    updateDashUI();
+  }
+
+  function updateDashUI() {
+    const p = state.player;
+    dashBtn.classList.toggle('empty', p.dashCharges <= 0);
+    document.getElementById('dashDots').textContent = '⚡'.repeat(p.dashCharges) || '...';
+  }
+
+  // ==========================================
+  // 5. WAVE & SHOP LOGIC
+  // ==========================================
+  function startNewGame() {
+    state.wave = 1;
+    state.kills = 0;
+    state.data = 0;
+    resetPlayer();
+    startWave();
+  }
+
+  function startWave() {
+    state.mode = 'play';
+    state.waveTime = Math.min(CONFIG.MAX_WAVE_TIME, CONFIG.BASE_WAVE_TIME + (state.wave - 1) * 3);
+    state.enemies = [];
+    state.bullets = [];
+    state.shards = [];
+    state.particles = [];
+    state.floatTexts = [];
+
+    const p = state.player;
+    p.x = CONFIG.ARENA_SIZE / 2;
+    p.y = CONFIG.ARENA_SIZE / 2;
+    p.dashCharges = p.maxDash;
+    p.dashActive = 0;
+    p.invuln = 0.8;
+    p.hp = Math.min(p.maxHp, p.hp + 15);
+
+    updateDashUI();
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('shopScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    dashBtn.classList.remove('hidden');
+  }
+
+  function openShop() {
+    state.mode = 'shop';
+    state.rerollCost = 5;
+    document.getElementById('hud').classList.add('hidden');
+    dashBtn.classList.add('hidden');
+    document.getElementById('shopScreen').classList.remove('hidden');
+    document.getElementById('shopTitle').textContent = `WAVE ${state.wave} HOÀN TẤT`;
+    document.getElementById('nextWaveBtn').textContent = `VÀO WAVE ${state.wave + 1} ▶`;
+    rollOffers();
+    updateShopUI();
+  }
+
+  function rollOffers() {
+    const pool = [...UPGRADES].sort(() => Math.random() - 0.5);
+    state.offers = pool.slice(0, 3).map(u => ({ ...u, bought: false }));
+  }
+
+  function updateShopUI() {
+    const p = state.player;
+    document.getElementById('shopData').textContent = state.data;
+    document.getElementById('rerollBtn').textContent = `ĐỔI (${state.rerollCost})`;
+    document.getElementById('statsLine').innerHTML = `
+      <span>DMG: <b>${p.dmg}</b></span>
+      <span>SPD: <b>${p.fireRate}/s</b></span>
+      <span>TIA: <b>${p.projCount}</b></span>
+      <span>HP: <b>${Math.ceil(p.hp)}/${p.maxHp}</b></span>
+    `;
+
+    const wrap = document.getElementById('shopCards');
+    wrap.innerHTML = '';
+    state.offers.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'card' + (item.bought ? ' bought' : '');
+      card.style.borderColor = item.color;
+      card.innerHTML = `
+        <div class="card-icon">${item.icon}</div>
+        <div class="card-name" style="color:${item.color}">${item.name}</div>
+        <div class="card-desc">${item.desc}</div>
+        <div class="card-cost">${item.bought ? 'ĐÃ MUA' : item.cost + ' DATA'}</div>
+      `;
+      card.onclick = () => {
+        if (item.bought || state.data < item.cost) return;
+        state.data -= item.cost;
+        item.bought = true;
+        item.apply(state.player);
+        updateShopUI();
+      };
+      wrap.appendChild(card);
+    });
+  }
+
+  document.getElementById('rerollBtn').onclick = () => {
+    if (state.data < state.rerollCost) return;
+    state.data -= state.rerollCost;
+    state.rerollCost += 3;
+    rollOffers();
+    updateShopUI();
+  };
+
+  document.getElementById('nextWaveBtn').onclick = () => {
+    state.wave++;
+    startWave();
+  };
+
+  // ==========================================
+  // 6. UPDATE LOOP
+  // ==========================================
+  let spawnTimer = 0;
+
+  function spawnEnemy() {
+    const p = state.player;
+    let x = p.x, y = p.y;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = CONFIG.SPAWN_DIST_MIN + Math.random() * (CONFIG.SPAWN_DIST_MAX - CONFIG.SPAWN_DIST_MIN);
+      x = Math.max(40, Math.min(CONFIG.ARENA_SIZE - 40, p.x + Math.cos(ang) * dist));
+      y = Math.max(40, Math.min(CONFIG.ARENA_SIZE - 40, p.y + Math.sin(ang) * dist));
+      if (Math.hypot(x - p.x, y - p.y) > 580) break;
+    }
+
+    const scale = 1 + (state.wave - 1) * 0.22;
+    const isTank = state.wave >= 2 && Math.random() < 0.24;
+
+    if (isTank) {
+      state.enemies.push({
+        type: 'tank', x, y, r: 22,
+        hp: Math.round(85 * scale),
+        speed: 70, color: '#ff00aa', dmg: 16, val: 3, flash: 0
+      });
+    } else {
+      state.enemies.push({
+        type: 'drone', x, y, r: 14,
+        hp: Math.round(30 * scale),
+        speed: 125 + Math.min(50, state.wave * 4),
+        color: '#ff2a55', dmg: 10, val: 2, flash: 0
+      });
+    }
+  }
+
+  function spawnParticles(x, y, color, count, speed) {
+    for (let i = 0; i < count; i++) {
+      if (state.particles.length > 150) state.particles.shift();
+      const a = Math.random() * Math.PI * 2;
+      const s = (0.3 + Math.random() * 0.7) * speed;
+      state.particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        color, life: 0.25 + Math.random() * 0.2, size: 3
+      });
+    }
+  }
+
+  function addFloatText(x, y, text, color) {
+    if (state.floatTexts.length > 40) state.floatTexts.shift();
+    state.floatTexts.push({ x, y, text, color, life: 0.6 });
+  }
+
+  function update(dt) {
+    if (state.mode !== 'play') return;
+
+    state.waveTime -= dt;
+    if (state.waveTime <= 0) {
+      openShop();
+      return;
+    }
+
+    const p = state.player;
+    p.invuln = Math.max(0, p.invuln - dt);
+    state.shake = Math.max(0, state.shake - dt * 35);
+
+    if (p.dashCharges < p.maxDash) {
+      p.dashRecharge += dt;
+      if (p.dashRecharge >= p.dashCd) {
+        p.dashRecharge = 0;
+        p.dashCharges++;
+        updateDashUI();
+      }
+    }
+
+    let mx = input.moveX;
+    let my = input.moveY;
+    const kx = (input.keys['KeyD'] || input.keys['ArrowRight'] ? 1 : 0) -
+               (input.keys['KeyA'] || input.keys['ArrowLeft'] ? 1 : 0);
+    const ky = (input.keys['KeyS'] || input.keys['ArrowDown'] ? 1 : 0) -
+               (input.keys['KeyW'] || input.keys['ArrowUp'] ? 1 : 0);
+    if (kx !== 0 || ky !== 0) {
+      const kd = Math.hypot(kx, ky);
+      mx = kx / kd;
+      my = ky / kd;
+    }
+
+    if (p.dashActive > 0) {
+      p.dashActive -= dt;
+      p.x += p.dashDirX * 720 * dt;
+      p.y += p.dashDirY * 720 * dt;
+    } else {
+      if (Math.hypot(mx, my) > 0.1) {
+        p.dashDirX = mx;
+        p.dashDirY = my;
+      }
+      p.x += mx * p.speed * dt;
+      p.y += my * p.speed * dt;
+    }
+    p.x = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.x));
+    p.y = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.y));
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && state.enemies.length < CONFIG.MAX_ENEMIES) {
+      spawnTimer = Math.max(0.16, 0.7 - state.wave * 0.05);
+      const count = 1 + Math.floor(state.wave / 3);
+      for (let i = 0; i < count; i++) spawnEnemy();
+    }
+
+    p.fireTimer -= dt;
+    if (p.fireTimer <= 0) {
+      let target = null;
+      let minDist = p.range;
+      for (const e of state.enemies) {
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < minDist) {
+          minDist = d;
+          target = e;
+        }
+      }
+
+      if (target) {
+        p.fireTimer = 1 / p.fireRate;
+        const baseAng = Math.atan2(target.y - p.y, target.x - p.x);
+        for (let i = 0; i < p.projCount; i++) {
+          const spread = (i - (p.projCount - 1) / 2) * 0.12;
+          const a = baseAng + spread;
+          state.bullets.push({
+            x: p.x, y: p.y,
+            vx: Math.cos(a) * 620,
+            vy: Math.sin(a) * 620,
+            dmg: p.dmg,
+            life: 0.85
+          });
+        }
+      }
+    }
+
+    for (let i = state.bullets.length - 1; i >= 0; i--) {
+      const b = state.bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0) {
+        state.bullets.splice(i, 1);
+        continue;
+      }
+
+      for (let j = state.enemies.length - 1; j >= 0; j--) {
+        const e = state.enemies[j];
+        if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 6) {
+          e.hp -= b.dmg;
+          e.flash = 0.07;
+          addFloatText(e.x, e.y - e.r, `${b.dmg}`, '#fff');
+          spawnParticles(b.x, b.y, '#00f3ff', 4, 90);
+          state.bullets.splice(i, 1);
+
+          if (e.hp <= 0) {
+            state.kills++;
+            spawnParticles(e.x, e.y, e.color, 10, 150);
+            state.shards.push({ x: e.x, y: e.y, val: e.val });
+            state.enemies.splice(j, 1);
+          }
+          break;
+        }
+      }
+    }
+
+    for (const e of state.enemies) {
+      e.flash = Math.max(0, e.flash - dt);
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      e.x += (dx / dist) * e.speed * dt;
+      e.y += (dy / dist) * e.speed * dt;
+
+      if (dist < p.r + e.r && p.invuln <= 0) {
+        p.hp -= e.dmg;
+        p.invuln = 0.55;
+        state.shake = 10;
+        spawnParticles(p.x, p.y, '#ff2a55', 14, 180);
+        if (p.hp <= 0) {
+          state.mode = 'over';
+          document.getElementById('hud').classList.add('hidden');
+          dashBtn.classList.add('hidden');
+          document.getElementById('gameOverScreen').classList.remove('hidden');
+          document.getElementById('overStats').textContent = `WAVE: ${state.wave} | KILLS: ${state.kills}`;
+          return;
+        }
+      }
+    }
+
+    for (let i = state.shards.length - 1; i >= 0; i--) {
+      const s = state.shards[i];
+      const dx = p.x - s.x;
+      const dy = p.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < p.pickupRange) {
+        s.x += (dx / (dist || 1)) * 450 * dt;
+        s.y += (dy / (dist || 1)) * 450 * dt;
+      }
+      if (dist < p.r + 10) {
+        state.data += s.val;
+        state.shards.splice(i, 1);
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+      state.floatTexts[i].y -= 28 * dt;
+      state.floatTexts[i].life -= dt;
+      if (state.floatTexts[i].life <= 0) state.floatTexts.splice(i, 1);
+    }
+
+    document.getElementById('hpFill').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+    document.getElementById('hpText').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    document.getElementById('hudData').textContent = state.data;
+    document.getElementById('hudKills').textContent = state.kills;
+    document.getElementById('hudDps').textContent = `DMG: ${p.dmg} x${p.projCount}`;
+    document.getElementById('waveLabel').textContent = `WAVE ${state.wave}`;
+    document.getElementById('waveTimer').textContent = Math.ceil(state.waveTime);
+  }
+
+  // ==========================================
+  // 7. RENDER
+  // ==========================================
+  function render() {
+    ctx.fillStyle = '#05050a';
+    ctx.fillRect(0, 0, W, H);
+
+    const p = state.player;
+    if (!p.x) return;
+
+    const shakeX = (Math.random() - 0.5) * state.shake;
+    const shakeY = (Math.random() - 0.5) * state.shake;
+
+    ctx.save();
+    ctx.translate(W / 2 + shakeX, H / 2 + shakeY);
+    ctx.scale(CONFIG.CAM_ZOOM, CONFIG.CAM_ZOOM);
+    ctx.translate(-p.x, -p.y);
+
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.07)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= CONFIG.ARENA_SIZE; x += CONFIG.GRID_STEP) {
+      ctx.moveTo(x, 0); ctx.lineTo(x, CONFIG.ARENA_SIZE);
+    }
+    for (let y = 0; y <= CONFIG.ARENA_SIZE; y += CONFIG.GRID_STEP) {
+      ctx.moveTo(0, y); ctx.lineTo(CONFIG.ARENA_SIZE, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#00f3ff';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 16;
+    ctx.strokeRect(0, 0, CONFIG.ARENA_SIZE, CONFIG.ARENA_SIZE);
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.range, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#39ff14';
+    for (const s of state.shards) {
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y - 6);
+      ctx.lineTo(s.x + 5, s.y);
+      ctx.lineTo(s.x, s.y + 6);
+      ctx.lineTo(s.x - 5, s.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    for (const e of state.enemies) {
+      ctx.save();
+      ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.color;
+      ctx.shadowColor = e.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      if (e.type === 'tank') {
+        ctx.rect(e.x - e.r, e.y - e.r, e.r * 2, e.r * 2);
+      } else {
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle = (p.invuln > 0 && Math.floor(p.invuln * 20) % 2) ? '#ffffff' : '#00f3ff';
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#00f3ff';
+    for (const b of state.bullets) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const pt of state.particles) {
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life * 2.5);
+      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    for (const ft of state.floatTexts) {
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+
+    ctx.restore();
+
+    if (input.joyActive && state.mode === 'play') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(input.startX, input.startY, 46, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(0, 243, 255, 0.5)';
+      ctx.beginPath();
+      ctx.arc(input.startX + input.moveX * 46, input.startY + input.moveY * 46, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  document.getElementById('startBtn').onclick = startNewGame;
+  document.getElementById('restartBtn').onclick = startNewGame;
+})();
+</script>
 </body>
 </html>
