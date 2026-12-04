@@ -354,3 +354,36 @@ html, body {
 .dev-body button, #shopScreen button, #startScreen button {
   touch-action: manipulation;
 }
+
+/* ZERO-SCROLL 1-SCREEN LAYOUT v1.05 */
+#shopScreen {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 8px 10px !important;
+  gap: 5px !important;
+}
+#shopScreen > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+#statsDrawer {
+  position: fixed !important; left: 10px; right: 10px; top: 50px; z-index: 55;
+  background: rgba(9, 14, 28, 0.98) !important;
+  border: 1.5px solid #00f3ff !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.92);
+}
+.dev-box { max-height: 82dvh !important; overflow: hidden !important; }
+.dev-body { overflow: hidden !important; }
+.dev-tabs { display: flex; gap: 5px; margin-bottom: 7px; }
+.dev-tab {
+  flex: 1; padding: 6px 4px; border-radius: 6px; font-size: 9.5px; font-weight: 900;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); color: #9ab0d6;
+}
+.dev-tab.active { background: rgba(0, 243, 255, 0.2); border-color: #00f3ff; color: #00f3ff; }
+.dev-mod-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.dev-mod-grid .dev-btn {
+  padding: 5px 4px; font-size: 8.5px; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pager-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
