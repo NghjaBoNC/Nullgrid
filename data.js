@@ -7,11 +7,11 @@ const CONFIG = {
 
 const TIERS = [
   { name: 'Trắng',      color: '#cfd8dc', mult: 1.00, costMult: 1.0 },
-  { name: 'Xanh lá',    color: '#39ff14', mult: 1.38, costMult: 1.5 },
-  { name: 'Xanh dương', color: '#00f3ff', mult: 1.88, costMult: 2.2 },
-  { name: 'Tím',        color: '#bf5af2', mult: 2.55, costMult: 3.3 },
-  { name: 'Vàng',       color: '#ffae00', mult: 3.45, costMult: 4.8 },
-  { name: 'Đỏ',         color: '#ff2a55', mult: 4.85, costMult: 7.0 }
+  { name: 'Xanh lá',    color: '#39ff14', mult: 1.32, costMult: 1.5 },
+  { name: 'Xanh dương', color: '#00f3ff', mult: 1.72, costMult: 2.2 },
+  { name: 'Tím',        color: '#bf5af2', mult: 2.22, costMult: 3.3 },
+  { name: 'Vàng',       color: '#ffae00', mult: 2.85, costMult: 4.8 },
+  { name: 'Đỏ',         color: '#ff2a55', mult: 3.65, costMult: 7.0 }
 ];
 
 const WEAPONS = {
@@ -84,7 +84,7 @@ const MODULES = [
   // TIER 2: XANH DƯƠNG (10)
   { id: 'm21', name: 'Lõi Khuếch Đại III',  tier: 2, maxCount: 3, cost: 28, icon: '💥', desc: '+28% Sát thương, -10 Máu tối đa', stats: { dmgMult: 0.28, maxHp: -10 } },
   { id: 'm22', name: 'Mô-tơ Quỹ Đạo',       tier: 2, maxCount: 3, cost: 26, icon: '🪐', desc: '+35% Tốc độ xoay Quỹ đạo/Gyro', stats: { rotSpeedMult: 0.35 } },
-  { id: 'm23', name: 'Lõi Chí Mạng Nặng',   tier: 2, maxCount: 3, cost: 29, icon: '💢', desc: '+12% Chí mạng, +40% ST Chí mạng', stats: { critChance: 0.12, critDmg: 0.40 } },
+  { id: 'm23', name: 'Lõi Chí Mạng Nặng',   tier: 2, maxCount: 3, cost: 29, icon: '💢', desc: '+12% Chí mạng, +25% ST Chí mạng', stats: { critChance: 0.12, critDmg: 0.25 } },
   { id: 'm24', name: 'Áo Giáp Titan',       tier: 2, maxCount: 3, cost: 28, icon: '🧱', desc: '+45 Máu, +3 Giáp, -15 Tốc chạy', stats: { maxHp: 45, armor: 3, speed: -15 } },
   { id: 'm25', name: 'Bơm Sinh Học',        tier: 2, maxCount: 3, cost: 27, icon: '🧪', desc: '+3.5 Hồi máu/giây, -8% Sát thương', stats: { regen: 3.5, dmgMult: -0.08 } },
   { id: 'm26', name: 'Đấu Sĩ Thép',         tier: 2, maxCount: 3, cost: 28, icon: '⚔️', desc: '+28% ST Cận chiến, +2 Giáp, -12% Tầm', stats: { meleeDmgMult: 0.28, armor: 2, rangeMult: -0.12 } },
@@ -94,7 +94,7 @@ const MODULES = [
   { id: 'm30', name: 'Giày Phản Lực II',    tier: 2, maxCount: 3, cost: 27, icon: '🚀', desc: '+42 Tốc chạy, +8% Chí mạng', stats: { speed: 42, critChance: 0.08 } },
 
   // TIER 3: TÍM (8)
-  { id: 'm31', name: 'Bộ Chia Đa Tia',      tier: 3, maxCount: 2, cost: 44, icon: '🔱', desc: '+1 Tia/Đạn/Lưỡi kiếm, -14% Sát thương', stats: { bonusProj: 1, dmgMult: -0.14 } },
+  { id: 'm31', name: 'Bộ Chia Đa Tia',      tier: 5, maxCount: 1, cost: 94, icon: '🔱', desc: '+1 Tia/Đạn/Lưỡi kiếm, +25% Sát thương, +15% Tốc đánh', stats: { bonusProj: 1, dmgMult: 0.25, atkSpeed: 0.15 } },
   { id: 'm32', name: 'Pin Dash Dự Phòng',   tier: 3, maxCount: 2, cost: 42, icon: '🔋', desc: '+1 Lần lướt Dash tối đa, -12% Hồi Dash', stats: { maxDashBonus: 1, dashCdMult: -0.12 } },
   { id: 'm33', name: 'Lò Phản Ứng Mini',    tier: 3, maxCount: 2, cost: 45, icon: '⚛️', desc: '+38% Sát thương, +18% Tốc đánh, -20 Máu', stats: { dmgMult: 0.38, atkSpeed: 0.18, maxHp: -20 } },
   { id: 'm34', name: 'Ma Cà Rồng Mạng',     tier: 3, maxCount: 2, cost: 43, icon: '🦇', desc: '+12% Hút máu, +4 Hồi máu/s, -3 Giáp', stats: { lifesteal: 0.12, regen: 4, armor: -3 } },
@@ -108,7 +108,7 @@ const MODULES = [
   { id: 'm40', name: 'Lưỡi Hái Tử Thần',    tier: 4, maxCount: 1, cost: 66, icon: '💀', desc: '+55% ST Cận chiến, +15% Chí mạng, +10% Hút máu', stats: { meleeDmgMult: 0.55, critChance: 0.15, lifesteal: 0.10 } },
   { id: 'm41', name: 'Vệ Tinh Hủy Diệt',    tier: 4, maxCount: 1, cost: 66, icon: '🛰️', desc: '+55% ST Đánh xa, +2 Xuyên thấu, +30% Tầm đánh', stats: { rangedDmgMult: 0.55, pierceBonus: 2, rangeMult: 0.30 } },
   { id: 'm42', name: 'Lõi Uranium Bất Ổn',  tier: 4, maxCount: 1, cost: 64, icon: '☣️', desc: '+75% Sát thương, tự rút 2.5 Máu/giây', stats: { dmgMult: 0.75, selfDrain: 2.5 } },
-  { id: 'm43', name: 'Mắt Thần Hư Không',   tier: 4, maxCount: 1, cost: 65, icon: '👁️', desc: '+22% Chí mạng, +90% Sát thương Chí mạng', stats: { critChance: 0.22, critDmg: 0.90 } },
+  { id: 'm43', name: 'Mắt Thần Hư Không',   tier: 4, maxCount: 1, cost: 65, icon: '👁️', desc: '+22% Chí mạng, +45% Sát thương Chí mạng', stats: { critChance: 0.22, critDmg: 0.45 } },
   { id: 'm44', name: 'Bão Đạn Lượng Tử',    tier: 4, maxCount: 1, cost: 68, icon: '🌪️', desc: '+1 Tia/Đạn/Lưỡi kiếm, +30% Tốc đánh', stats: { bonusProj: 1, atkSpeed: 0.30 } },
   { id: 'm45', name: 'Nam Châm Hố Đen',     tier: 4, maxCount: 1, cost: 62, icon: '🌌', desc: '+160 Tầm hút vật phẩm, +35% DATA & EXP', stats: { pickupRange: 160, dataMult: 0.35 } },
 
@@ -148,7 +148,7 @@ function recalcStats(state) {
   s.finalAtkSpeedMult = Math.max(0.3, Math.min(2.5, +s.atkSpeed.toFixed(2)));
   s.finalSpeed = Math.max(130, Math.min(400, Math.round(s.speed)));
   s.finalRotSpeed = Math.min((Math.PI * 2) / 3.0, 2.1 * Math.max(0.4, s.rotSpeedMult));
-  s.finalCritChance = Math.max(0, Math.min(0.75, +s.critChance.toFixed(2)));
+  s.finalCritChance = Math.max(0, Math.min(0.75, +s.critChance.toFixed(2))); s.critDmg = Math.max(1.25, Math.min(2.60, +s.critDmg.toFixed(2))); s.finalDmgMult = Math.min(3.20, s.finalDmgMult);
   s.lifestealChance = Math.max(0, Math.min(0.60, +s.lifesteal.toFixed(2)));
   s.finalRangeMult = Math.max(0.45, +s.rangeMult.toFixed(2));
   s.finalAreaMult = Math.max(0.50, +s.areaMult.toFixed(2));
@@ -160,3 +160,7 @@ function recalcStats(state) {
   state.stats = s;
   return s;
 }
+
+BASE_WEAPON_IDS.forEach(id => {
+  if (WEAPONS[id]) WEAPONS[id].dmg = Math.round(WEAPONS[id].dmg * 1.22);
+});

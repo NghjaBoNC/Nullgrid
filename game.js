@@ -219,9 +219,9 @@
       const sx = Math.round(e.x), sy = Math.round(e.y);
       state.shards.push({ sid: nextShardId++, x: sx, y: sy, sx, sy, val: dropVal, ttl: 28, magnetized: false });
     }
-    const chestChance = (e.type === 'tank' || e.type === 'shooter') ? 0.09 : 0.05;
+    const chestChance = (e.type === 'tank' || e.type === 'shooter') ? 0.009 : 0.005;
     if (Math.random() < chestChance && state.chests.length < 18) {
-      const tier = rollSixTier(state.wave);
+      const _r = Math.random() * 100, tier = _r < 50 ? 0 : _r < 76 ? 1 : _r < 89 ? 2 : _r < 96 ? 3 : _r < 99 ? 4 : 5;
       const cx = Math.round(e.x + 8), cy = Math.round(e.y - 8);
       state.chests.push({ cid: nextChestId++, x: cx, y: cy, cx, cy, tier, ttl: 45, magnetized: false });
     }
@@ -231,7 +231,7 @@
     if (!e || e.dead) return;
     const s = state.stats;
     let dmg = rawDmg, isCrit = false;
-    if (allowCrit && Math.random() < s.finalCritChance) { isCrit = true; dmg *= s.critDmg; }
+    if (allowCrit && Math.random() < s.finalCritChance) { isCrit = true; dmg *= Math.min(2.60, s.critDmg || 1.6); }
     dmg = Math.max(1, Math.round(dmg));
     e.hp -= dmg; e.flash = 0.07;
     addFloatText(e.x, e.y - e.r, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffae00' : color);
