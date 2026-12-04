@@ -387,3 +387,4 @@ html, body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pager-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+#shopScreen.hidden { display: none !important; }
