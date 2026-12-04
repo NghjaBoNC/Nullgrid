@@ -195,3 +195,21 @@
 .cdx-stats { font-size: 9px; color: #7f94bd; }
 .cdx-formula { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 10.5px; margin-bottom: 3px; }
 .cdx-formula span, .cdx-formula b { display: inline-flex; align-items: center; gap: 3px; }
+
+/* PINNED START BAR v0.92 */
+.start-hub {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding-bottom: 0 !important;
+}
+.starter-card { padding: 6px 8px; }
+.sc-desc { margin-bottom: 4px; }
+.start-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  margin-top: auto;
+  padding: 12px 0 14px;
+  background: linear-gradient(to top, rgba(5, 7, 15, 0.98) 72%, rgba(5, 7, 15, 0));
+}
