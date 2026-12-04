@@ -234,7 +234,7 @@
     if (allowCrit && Math.random() < s.finalCritChance) { isCrit = true; dmg *= Math.min(2.60, s.critDmg || 1.6); }
     dmg = Math.max(1, Math.round(dmg));
     e.hp -= dmg; e.flash = 0.07;
-    addFloatText(e.x, e.y - e.r, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffae00' : color);
+    addFloatText(e.x, e.y - e.r, isCrit ? `⚡${dmg}` : `${dmg}`, isCrit ? '#ffae00' : color);
 
     if (NET.isActive() && !NET.isHost && e.uid) {
       NET.sendToHost('hit_enemy', { uid: e.uid, dmg });
@@ -1033,113 +1033,172 @@
         const wObj = state.weapons[slot]; if (!wObj) continue;
         const def = WEAPONS[wObj.id], color = TIERS[wObj.tier].color;
         const range = def.range * s.finalRangeMult, area = (def.area || 1) * s.finalAreaMult;
+        const isRed = (wObj.tier === 5);
         if (wObj.id === 'orbital') {
           const slotRange = range + ((slot % 2) * 20 - 10), slotOffset = slot * 1.05;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
           for (let k = 0; k < projCount; k++) {
             const ang = p.orbitAngle + slotOffset + (k * Math.PI * 2) / projCount;
             const ox = p.x + Math.cos(ang) * slotRange, oy = p.y + Math.sin(ang) * slotRange;
-            if (wObj.tier === 5) {
-              ctx.strokeStyle = 'rgba(255, 42, 85, 0.35)'; ctx.lineWidth = 5; ctx.beginPath();
-              ctx.arc(p.x, p.y, slotRange, ang - 0.55, ang); ctx.stroke();
-              ctx.fillStyle = 'rgba(255, 42, 85, 0.28)'; ctx.beginPath(); ctx.arc(ox, oy, 14 * area, 0, Math.PI * 2); ctx.fill();
-            }
+            ctx.strokeStyle = isRed ? 'rgba(255,42,85,0.45)' : color + '55'; ctx.lineWidth = isRed ? 8 : 5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(p.x, p.y, slotRange, ang - (isRed ? 0.85 : 0.45), ang); ctx.stroke();
+            ctx.fillStyle = isRed ? 'rgba(255,42,85,0.35)' : color + '44'; ctx.beginPath(); ctx.arc(ox, oy, (isRed ? 17 : 13) * area, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ox, oy, 9 * area, 0, Math.PI * 2); ctx.fill();
-            if (wObj.tier === 5) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ox, oy, 3.8 * area, 0, Math.PI * 2); ctx.fill(); }
+            if (isRed) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ox, oy, 4.2 * area, 0, Math.PI * 2); ctx.fill(); }
           }
+          ctx.restore();
         } else if (wObj.id === 'saw') {
           const sawCount = 1 + projCount, slotRange = range * 0.85 + (slot % 2) * 16;
-          if (wObj.tier === 5) { ctx.strokeStyle = 'rgba(255, 42, 85, 0.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, slotRange, 0, Math.PI * 2); ctx.stroke(); }
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          if (isRed) { ctx.strokeStyle = 'rgba(255,42,85,0.25)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, slotRange, 0, Math.PI * 2); ctx.stroke(); }
           for (let k = 0; k < sawCount; k++) {
             const ang = p.sawAngle + slot * 0.8 + (k * Math.PI * 2) / sawCount;
             const sx = p.x + Math.cos(ang) * slotRange, sy = p.y + Math.sin(ang) * slotRange;
+            ctx.strokeStyle = isRed ? 'rgba(255,42,85,0.42)' : color + '44'; ctx.lineWidth = isRed ? 9 : 6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(p.x, p.y, slotRange, ang - (isRed ? 0.65 : 0.35), ang); ctx.stroke();
             drawSawBlade(sx, sy, 13 * area, -p.sawAngle * 3, color);
-            if (wObj.tier === 5) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(sx, sy, 4 * area, 0, Math.PI * 2); ctx.fill(); }
+            if (isRed) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(sx, sy, 4.5 * area, 0, Math.PI * 2); ctx.fill(); }
           }
+          ctx.restore();
         } else if (wObj.id === 'fusion_vortex') {
           const vortexR = range * area, orbitR = vortexR * 0.78, blades = 5 + projCount;
-          ctx.strokeStyle = 'rgba(255, 42, 85, 0.32)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, 0, Math.PI * 2); ctx.stroke();
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = 'rgba(255,42,85,0.22)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,140,170,0.55)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, 0, Math.PI * 2); ctx.stroke();
           for (let k = 0; k < blades; k++) {
             const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
             const bx = p.x + Math.cos(ang) * orbitR, by = p.y + Math.sin(ang) * orbitR;
-            ctx.strokeStyle = 'rgba(255, 42, 85, 0.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, ang - 0.35, ang); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,42,85,0.45)'; ctx.lineWidth = 14; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, ang - 0.55, ang); ctx.stroke();
             drawSawBlade(bx, by, 24 * area, p.sawAngle * 4, '#ff2a55');
-            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(bx, by, 6 * area, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,42,85,0.45)'; ctx.beginPath(); ctx.arc(bx, by, 13 * area, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(bx, by, 6.5 * area, 0, Math.PI * 2); ctx.fill();
           }
+          ctx.restore();
         } else if (wObj.id === 'fusion_gyro') {
           const gyroR = Math.min(175, range), beamCount = 2 + (s.bonusProj || 0);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
           for (let k = 0; k < beamCount; k++) {
             const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
             const gx = p.x + Math.cos(ang) * gyroR, gy = p.y + Math.sin(ang) * gyroR;
-            ctx.fillStyle = 'rgba(255, 42, 85, 0.16)'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, gyroR, ang - 0.42, ang); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,42,85,0.14)'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, gyroR, ang - 0.65, ang); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,42,85,0.22)'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, gyroR, ang - 0.28, ang); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,42,85,0.35)'; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(gx, gy); ctx.stroke();
             ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(gx, gy); ctx.stroke();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(gx, gy); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(gx, gy); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,42,85,0.5)'; ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
           }
+          ctx.restore();
         } else if (wObj.id === 'fusion_singularity') {
           const singR = Math.min(def.range * 2.0, range * area);
-          ctx.fillStyle = 'rgba(5, 5, 12, 0.45)'; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 42, 85, 0.38)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.stroke();
-          for (let a = 0; a < 2; a++) {
-            const spin = -p.gyroAngle * 1.4 + a * Math.PI;
-            ctx.strokeStyle = a === 0 ? 'rgba(255, 42, 85, 0.55)' : 'rgba(191, 90, 242, 0.55)'; ctx.lineWidth = 3.5;
-            ctx.beginPath(); ctx.arc(p.x, p.y, singR * (0.45 + a * 0.25), spin, spin + 1.9); ctx.stroke();
+          ctx.fillStyle = 'rgba(4, 4, 12, 0.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.fill();
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = 'rgba(255,42,85,0.22)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,120,160,0.6)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.stroke();
+          for (let a = 0; a < 3; a++) {
+            const spin = -p.gyroAngle * (1.3 + a * 0.25) + a * 2.09;
+            ctx.strokeStyle = a === 0 ? 'rgba(255,42,85,0.65)' : (a === 1 ? 'rgba(191,90,242,0.65)' : 'rgba(0,243,255,0.5)');
+            ctx.lineWidth = 4 - a * 0.6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(p.x, p.y, singR * (0.35 + a * 0.24), spin, spin + 2.1); ctx.stroke();
           }
+          ctx.restore();
         }
       }
     }
 
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     for (const sl of state.slashes) {
-      ctx.save(); ctx.globalAlpha = Math.max(0, sl.life / sl.maxLife);
-      ctx.fillStyle = `${sl.color}33`; ctx.strokeStyle = sl.color; ctx.lineWidth = sl.color === '#ff2a55' ? 7 : 5;
+      const a = Math.max(0, sl.life / sl.maxLife), isRed = sl.color === '#ff2a55';
+      ctx.globalAlpha = a * 0.26; ctx.fillStyle = sl.color;
       ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = a * 0.45; ctx.strokeStyle = sl.color; ctx.lineWidth = isRed ? 16 : 11;
       ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke();
-      if (sl.color === '#ff2a55') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r * 0.96, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke(); }
-      ctx.restore();
+      ctx.globalAlpha = a; ctx.strokeStyle = isRed ? '#ffffff' : sl.color; ctx.lineWidth = isRed ? 3.5 : 4;
+      ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke();
     }
-
     for (const rg of state.rings) {
-      ctx.strokeStyle = rg.color; ctx.globalAlpha = Math.max(0, rg.life / rg.maxLife); ctx.lineWidth = 4;
+      const a = Math.max(0, rg.life / rg.maxLife);
+      ctx.globalAlpha = a * 0.35; ctx.strokeStyle = rg.color; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a; ctx.strokeStyle = rg.color === '#ff2a55' ? '#ff9eb5' : rg.color; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-
     for (const bm of state.beams) {
-      ctx.strokeStyle = bm.color; ctx.lineWidth = bm.width * (bm.life / 0.16);
+      if (!bm.maxLife) bm.maxLife = Math.max(0.16, bm.life);
+      const a = Math.max(0, bm.life / bm.maxLife), w = bm.width * a;
+      ctx.globalAlpha = a * 0.32; ctx.strokeStyle = bm.color; ctx.lineWidth = w * 2.8;
       ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+      ctx.globalAlpha = a * 0.85; ctx.strokeStyle = bm.color; ctx.lineWidth = w * 1.2;
+      ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+      ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.2, w * 0.42);
+      ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+      ctx.fillStyle = bm.color; ctx.beginPath(); ctx.arc(bm.x2, bm.y2, w * 1.3, 0, Math.PI * 2); ctx.fill();
       if (bm.isSpear) {
         const ang = Math.atan2(bm.y2 - bm.y1, bm.x2 - bm.x1);
         ctx.fillStyle = '#ffffff'; ctx.beginPath();
-        ctx.moveTo(bm.x2 + Math.cos(ang) * 14, bm.y2 + Math.sin(ang) * 14);
-        ctx.lineTo(bm.x2 + Math.cos(ang + 2.4) * 12, bm.y2 + Math.sin(ang + 2.4) * 12);
-        ctx.lineTo(bm.x2 + Math.cos(ang - 2.4) * 12, bm.y2 + Math.sin(ang - 2.4) * 12);
+        ctx.moveTo(bm.x2 + Math.cos(ang) * 16, bm.y2 + Math.sin(ang) * 16);
+        ctx.lineTo(bm.x2 + Math.cos(ang + 2.4) * 13, bm.y2 + Math.sin(ang + 2.4) * 13);
+        ctx.lineTo(bm.x2 + Math.cos(ang - 2.4) * 13, bm.y2 + Math.sin(ang - 2.4) * 13);
         ctx.closePath(); ctx.fill();
       }
     }
-
     for (const ac of state.arcs) {
-      ctx.strokeStyle = ac.color; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ac.x1, ac.y1);
-      ctx.lineTo((ac.x1 + ac.x2) / 2 + (Math.random() - 0.5) * 24, (ac.y1 + ac.y2) / 2 + (Math.random() - 0.5) * 24);
-      ctx.lineTo(ac.x2, ac.y2); ctx.stroke();
+      const mx = (ac.x1 + ac.x2) / 2 + (Math.random() - 0.5) * 24, my = (ac.y1 + ac.y2) / 2 + (Math.random() - 0.5) * 24;
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = ac.color; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(ac.x1, ac.y1); ctx.lineTo(mx, my); ctx.lineTo(ac.x2, ac.y2); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ac.x1, ac.y1); ctx.lineTo(mx, my); ctx.lineTo(ac.x2, ac.y2); ctx.stroke();
     }
-
     for (const b of state.bullets) {
-      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r || 5, 0, Math.PI * 2); ctx.fill();
-      if (b.homing) {
-        ctx.strokeStyle = b.color; ctx.lineWidth = 2.5; ctx.beginPath();
-        ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.stroke();
+      if (!b.trail) b.trail = [];
+      b.trail.push({ x: b.x, y: b.y });
+      if (b.trail.length > 9) b.trail.shift();
+      const r = b.r || 5, isRed = b.color === '#ff2a55';
+      if (b.trail.length > 1) {
+        for (let t = 1; t < b.trail.length; t++) {
+          const f = t / b.trail.length;
+          ctx.globalAlpha = f * (isRed ? 0.65 : 0.45);
+          ctx.strokeStyle = (b.isMortar && f > 0.55) ? '#ffae00' : b.color;
+          ctx.lineWidth = r * 1.9 * f;
+          ctx.beginPath(); ctx.moveTo(b.trail[t - 1].x, b.trail[t - 1].y); ctx.lineTo(b.trail[t].x, b.trail[t].y); ctx.stroke();
+        }
       }
+      ctx.globalAlpha = 0.38; ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+      if (isRed || b.homing) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x, b.y, r * 0.48, 0, Math.PI * 2); ctx.fill(); }
     }
-    for (const eb of state.enemyBullets) { ctx.fillStyle = '#ffae00'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill(); }
+    for (const eb of state.enemyBullets) {
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffae00'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffae00'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const pt of state.particles) {
+      ctx.globalAlpha = 0.4; ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size * 2, pt.size * 2);
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.restore();
 
     if (p.downed) {
       ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 48, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = 'rgba(255,42,85,0.4)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.fillStyle = (p.invuln > 0 && Math.floor(p.invuln * 20) % 2) ? '#ffffff' : (NET.myColor || '#00f3ff');
+      const pCol = NET.myColor || '#00f3ff';
+      if (!p.trail) p.trail = [];
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 10) p.trail.shift();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (let t = 1; t < p.trail.length; t++) {
+        const f = t / p.trail.length;
+        ctx.globalAlpha = f * 0.35; ctx.strokeStyle = pCol; ctx.lineWidth = p.r * 1.6 * f;
+        ctx.beginPath(); ctx.moveTo(p.trail[t - 1].x, p.trail[t - 1].y); ctx.lineTo(p.trail[t].x, p.trail[t].y); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.28; ctx.fillStyle = pCol; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 1.75, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = (p.invuln > 0 && Math.floor(p.invuln * 20) % 2) ? '#ffffff' : pCol;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.42, 0, Math.PI * 2); ctx.fill();
     }
-
-    for (const pt of state.particles) { ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, pt.size, pt.size); }
     ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
     for (const ft of state.floatTexts) { ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); }
     ctx.restore();
