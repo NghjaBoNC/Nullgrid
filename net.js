@@ -1,214 +1,203 @@
-// ==========================================
-// P2P MULTIPLAYER ENGINE (PEERJS WEBRTC)
-// ==========================================
-const NET_COLORS = ['#00f3ff', '#39ff14', '#ffae00', '#bf5af2'];
+const NET = (() => {
+  const COLORS = ['#00f3ff', '#39ff14', '#ffae00', '#ff00aa'];
+  const ICE_CFG = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:global.stun.twilio.com:3478' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+    ]
+  };
 
-const NET = {
-  isMultiMode: false,
-  isHost: false,
-  peer: null,
-  myId: null,
-  myName: 'P1',
-  myColor: NET_COLORS[0],
-  roomCode: '',
-  hostConn: null,
-  conns: {},      // Host giữ kết nối tới các Client
-  peers: {},      // Danh sách người chơi { id, name, color, x, y, hp, maxHp, downed, reviveProg, ready, weapons }
-  handlers: {},   // Callback gắn từ game.js & shop.js
-  syncAccum: 0,
+  let peer = null, conns = {}, handlers = {}, hbTimer = null, reconnTimer = null, reconnTries = 0;
 
-  isActive() {
-    return this.isMultiMode && Object.keys(this.peers).length > 1;
-  },
-
-  on(type, fn) {
-    this.handlers[type] = fn;
-  },
-
-  emitLocal(type, payload, fromId) {
-    if (this.handlers[type]) this.handlers[type](payload, fromId);
-  },
-
-  sendToHost(type, payload) {
-    if (this.isHost) {
-      this.emitLocal(type, payload, this.myId);
-    } else if (this.hostConn && this.hostConn.open) {
-      this.hostConn.send({ type, payload });
-    }
-  },
-
-  broadcast(type, payload, exceptId = null) {
-    if (!this.isHost) return;
-    for (const id in this.conns) {
-      if (id !== exceptId && this.conns[id].open) {
-        this.conns[id].send({ type, payload });
+  const api = {
+    isHost: false, myId: null, myColor: '#00f3ff', roomCode: '',
+    peers: {}, syncAccum: 0, ping: 0,
+    isActive() { return !!peer && Object.keys(api.peers).length > 0; },
+    on(type, fn) { handlers[type] = fn; },
+    broadcast(type, data) {
+      const payload = { type, data };
+      for (const id in conns) {
+        const c = conns[id];
+        if (!c || !c.open) continue;
+        if (c.dataChannel && c.dataChannel.bufferedAmount > 65536) continue;
+        try { c.send(payload); } catch (_) {}
       }
+    },
+    sendToHost(type, data) {
+      const hostConn = Object.values(conns)[0];
+      if (!hostConn || !hostConn.open) return;
+      if (hostConn.dataChannel && hostConn.dataChannel.bufferedAmount > 65536) return;
+      try { hostConn.send({ type, data }); } catch (_) {}
+    },
+    leave() {
+      clearInterval(hbTimer); clearTimeout(reconnTimer);
+      for (const id in conns) { try { conns[id].close(); } catch (_) {} }
+      conns = {}; api.peers = {}; api.isHost = false; api.myId = null; api.roomCode = '';
+      if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+      updateLobbyUI();
     }
-  },
+  };
 
-  cleanup() {
-    if (this.peer) { try { this.peer.destroy(); } catch (e) {} }
-    this.peer = null;
-    this.hostConn = null;
-    this.conns = {};
-    this.peers = {};
-    this.isHost = false;
-    this.roomCode = '';
-    document.getElementById('roomCodeBox').textContent = 'MÃ: ----';
-    document.getElementById('copyCodeBtn').classList.add('hidden');
-    this.renderLobby();
-  },
+  function setStatus(txt, color = '#9ab0d6') {
+    const el = document.getElementById('lobbyStatus');
+    if (el) { el.textContent = txt; el.style.color = color; }
+  }
 
-  hostRoom() {
-    this.cleanup();
-    this.isHost = true;
-    this.roomCode = String(Math.floor(1000 + Math.random() * 9000));
-    const peerId = 'nullgrid-' + this.roomCode;
-    const statusEl = document.getElementById('lobbyStatus');
-    statusEl.textContent = 'Đang khởi tạo máy chủ P2P...';
-
-    this.peer = new Peer(peerId);
-    this.peer.on('open', id => {
-      this.myId = id;
-      this.myName = 'P1 (Host)';
-      this.myColor = NET_COLORS[0];
-      this.peers[id] = { id, name: this.myName, color: this.myColor, x: 800, y: 800, hp: 100, maxHp: 100, downed: false, reviveProg: 0, ready: false, weapons: [] };
-      document.getElementById('roomCodeBox').textContent = 'MÃ: ' + this.roomCode;
-      document.getElementById('copyCodeBtn').classList.remove('hidden');
-      statusEl.textContent = 'Phòng đã mở! Đưa mã 4 số cho đồng đội nhập.';
-      this.renderLobby();
-    });
-
-    this.peer.on('connection', conn => {
-      if (Object.keys(this.peers).length >= 4) { conn.close(); return; }
-      conn.on('open', () => {
-        const idx = Object.keys(this.peers).length;
-        const pName = 'P' + (idx + 1);
-        const pColor = NET_COLORS[idx % NET_COLORS.length];
-        this.conns[conn.peer] = conn;
-        this.peers[conn.peer] = { id: conn.peer, name: pName, color: pColor, x: 800, y: 800, hp: 100, maxHp: 100, downed: false, reviveProg: 0, ready: false, weapons: [] };
-        conn.send({ type: 'welcome', payload: { id: conn.peer, name: pName, color: pColor, peers: this.peers } });
-        this.broadcast('roster', this.peers, conn.peer);
-        this.renderLobby();
-      });
-
-      conn.on('data', msg => {
-        if (!msg || !msg.type) return;
-        this.emitLocal(msg.type, msg.payload, conn.peer);
-      });
-
-      conn.on('close', () => {
-        delete this.conns[conn.peer];
-        delete this.peers[conn.peer];
-        this.broadcast('roster', this.peers);
-        this.renderLobby();
-      });
-    });
-
-    this.peer.on('error', err => {
-      statusEl.textContent = 'Lỗi mạng P2P: ' + err.type;
-    });
-  },
-
-  joinRoom(code) {
-    const clean = String(code || '').trim();
-    if (clean.length !== 4) {
-      document.getElementById('lobbyStatus').textContent = 'Nhập đủ 4 chữ số mã phòng!';
-      return;
-    }
-    this.cleanup();
-    this.isHost = false;
-    this.roomCode = clean;
-    const statusEl = document.getElementById('lobbyStatus');
-    statusEl.textContent = 'Đang kết nối tới phòng ' + clean + '...';
-
-    this.peer = new Peer();
-    this.peer.on('open', id => {
-      this.myId = id;
-      const conn = this.peer.connect('nullgrid-' + clean, { reliable: true });
-      this.hostConn = conn;
-
-      conn.on('open', () => {
-        statusEl.textContent = 'Đã vào phòng ' + clean + '! Chờ Host khởi chạy...';
-        document.getElementById('startBtn').textContent = 'CHỜ HOST BẮT ĐẦU...';
-      });
-
-      conn.on('data', msg => {
-        if (!msg || !msg.type) return;
-        if (msg.type === 'welcome') {
-          this.myName = msg.payload.name;
-          this.myColor = msg.payload.color;
-          this.peers = msg.payload.peers;
-          this.renderLobby();
-        } else if (msg.type === 'roster') {
-          this.peers = msg.payload;
-          this.renderLobby();
-        } else {
-          this.emitLocal(msg.type, msg.payload, 'host');
-        }
-      });
-
-      conn.on('close', () => {
-        statusEl.textContent = 'Mất kết nối với Host!';
-        document.getElementById('startBtn').textContent = 'KHỞI CHẠY HỆ THỐNG';
-      });
-    });
-
-    this.peer.on('error', () => {
-      statusEl.textContent = 'Không tìm thấy phòng ' + clean + '!';
-    });
-  },
-
-  renderLobby() {
+  function updateLobbyUI() {
     const box = document.getElementById('lobbyPlayers');
     const hudNet = document.getElementById('hudNet');
-    if (!box) return;
-    box.innerHTML = '';
-    const list = Object.values(this.peers);
-    list.forEach(p => {
-      const chip = document.createElement('span');
-      chip.className = 'player-chip';
-      chip.style.borderColor = p.color;
-      chip.style.color = p.color;
-      chip.textContent = `● ${p.name}`;
-      box.appendChild(chip);
-    });
+    const list = Object.values(api.peers);
+    if (box) {
+      box.innerHTML = list.map(p =>
+        `<span class="player-chip" style="border-color:${p.color};color:${p.color}">${p.name}</span>`
+      ).join('');
+    }
     if (hudNet) {
-      hudNet.classList.toggle('hidden', list.length <= 1);
-      hudNet.textContent = `TEAM: ${list.length}P`;
+      if (list.length > 0) {
+        hudNet.classList.remove('hidden');
+        hudNet.textContent = api.isHost ? `TEAM: ${list.length}P` : `TEAM: ${list.length}P • ${api.ping}ms`;
+      } else hudNet.classList.add('hidden');
     }
   }
-};
 
-// Gắn sự kiện UI Sảnh Multi & Bảng Công thức Fusion
-window.addEventListener('DOMContentLoaded', () => {
-  const soloBtn = document.getElementById('modeSoloBtn');
-  const multiBtn = document.getElementById('modeMultiBtn');
-  const lobby = document.getElementById('multiLobby');
+  function bindConnEvents(conn) {
+    conn.on('data', msg => {
+      if (!msg || !msg.type) return;
+      if (msg.type === '_ping') { try { conn.send({ type: '_pong', t: msg.t }); } catch (_) {} return; }
+      if (msg.type === '_pong') { api.ping = Math.max(1, Date.now() - msg.t); updateLobbyUI(); return; }
+      if (msg.type === '_welcome') {
+        api.peers = msg.peers || {};
+        if (msg.yourColor) api.myColor = msg.yourColor;
+        updateLobbyUI(); return;
+      }
+      if (msg.type === '_peers') { api.peers = msg.peers || {}; updateLobbyUI(); return; }
+      if (handlers[msg.type]) handlers[msg.type](msg.data, conn.peer);
+    });
 
-  soloBtn.onclick = () => {
-    NET.isMultiMode = false;
-    NET.cleanup();
-    soloBtn.classList.add('active');
-    multiBtn.classList.remove('active');
-    lobby.classList.add('hidden');
-    document.getElementById('startBtn').textContent = 'KHỞI CHẠY HỆ THỐNG';
-  };
+    conn.on('close', () => {
+      delete conns[conn.peer];
+      if (api.isHost) {
+        delete api.peers[conn.peer];
+        api.broadcast('_peers', { peers: api.peers });
+        updateLobbyUI();
+      } else if (api.roomCode) {
+        setStatus('Mất tín hiệu với Host, đang tự kết nối lại...', '#ffae00');
+        scheduleClientReconnect();
+      }
+    });
+  }
 
-  multiBtn.onclick = () => {
-    NET.isMultiMode = true;
-    multiBtn.classList.add('active');
-    soloBtn.classList.remove('active');
-    lobby.classList.remove('hidden');
-  };
+  function startHeartbeat() {
+    clearInterval(hbTimer);
+    hbTimer = setInterval(() => {
+      if (peer && peer.disconnected && !peer.destroyed) {
+        try { peer.reconnect(); } catch (_) {}
+      }
+      for (const id in conns) {
+        if (conns[id] && conns[id].open) {
+          try { conns[id].send({ type: '_ping', t: Date.now() }); } catch (_) {}
+        }
+      }
+    }, 2500);
+  }
 
-  document.getElementById('hostRoomBtn').onclick = () => NET.hostRoom();
-  document.getElementById('joinRoomBtn').onclick = () => NET.joinRoom(document.getElementById('joinCodeInput').value);
-  document.getElementById('copyCodeBtn').onclick = () => {
-    if (navigator.clipboard) navigator.clipboard.writeText(NET.roomCode);
-    document.getElementById('lobbyStatus').textContent = 'Đã copy mã phòng: ' + NET.roomCode;
-  };
+  function scheduleClientReconnect() {
+    clearTimeout(reconnTimer);
+    if (api.isHost || !api.roomCode || !peer || peer.destroyed) return;
+    if (reconnTries >= 8) { setStatus('Không thể khôi phục kết nối tới phòng.', '#ff2a55'); return; }
+    reconnTries++;
+    reconnTimer = setTimeout(() => {
+      if (!peer || peer.destroyed) return;
+      if (peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
+      const conn = peer.connect('nullgrid-' + api.roomCode, { reliable: true });
+      conn.on('open', () => {
+        reconnTries = 0; conns = { [conn.peer]: conn };
+        bindConnEvents(conn);
+        setStatus(`Đã khôi phục kết nối phòng ${api.roomCode}!`, '#39ff14');
+      });
+      conn.on('error', () => scheduleClientReconnect());
+    }, 1800);
+  }
 
-  document.getElementById('openGuideBtn').onclick = () => document.getElementById('guideModal').classList.remove('hidden');
-  document.getElementById('closeGuideBtn').onclick = () => document.getElementById('guideModal').classList.add('hidden');
-});
+  function hostRoom() {
+    api.leave();
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    api.isHost = true; api.roomCode = code; api.myColor = COLORS[0];
+    document.getElementById('roomCodeBox').textContent = `MÃ: ${code}`;
+    document.getElementById('copyCodeBtn').classList.remove('hidden');
+    setStatus('Đang khởi tạo phòng P2P...', '#00f3ff');
+
+    peer = new Peer('nullgrid-' + code, { config: ICE_CFG });
+    peer.on('open', id => {
+      api.myId = id;
+      api.peers[id] = { id, name: 'P1 (HOST)', color: COLORS[0], x: 800, y: 800, vx: 0, vy: 0, hp: 100, maxHp: 100, downed: false, reviveProg: 0, ready: false };
+      setStatus(`Phòng ${code} sẵn sàng! Gửi mã cho đồng đội.`, '#39ff14');
+      updateLobbyUI(); startHeartbeat();
+    });
+    peer.on('connection', conn => {
+      if (Object.keys(api.peers).length >= 4) { conn.close(); return; }
+      conn.on('open', () => {
+        const idx = Object.keys(api.peers).length;
+        const col = COLORS[idx % COLORS.length];
+        conns[conn.peer] = conn;
+        api.peers[conn.peer] = { id: conn.peer, name: `P${idx + 1}`, color: col, x: 800, y: 800, vx: 0, vy: 0, hp: 100, maxHp: 100, downed: false, reviveProg: 0, ready: false };
+        bindConnEvents(conn);
+        conn.send({ type: '_welcome', peers: api.peers, yourColor: col });
+        api.broadcast('_peers', { peers: api.peers });
+        setStatus(`Có ${Object.keys(api.peers).length}/4 người trong phòng.`, '#39ff14');
+        updateLobbyUI();
+      });
+    });
+    peer.on('disconnected', () => { if (peer && !peer.destroyed) try { peer.reconnect(); } catch (_) {} });
+    peer.on('error', err => setStatus(`Lỗi mạng: ${err.type}`, '#ff2a55'));
+  }
+
+  function joinRoom() {
+    const code = (document.getElementById('joinCodeInput').value || '').trim();
+    if (code.length !== 4) { setStatus('Nhập đủ 4 số mã phòng!', '#ffae00'); return; }
+    api.leave();
+    api.isHost = false; api.roomCode = code; reconnTries = 0;
+    setStatus(`Đang kết nối tới phòng ${code}...`, '#00f3ff');
+
+    peer = new Peer(undefined, { config: ICE_CFG });
+    peer.on('open', id => {
+      api.myId = id;
+      const conn = peer.connect('nullgrid-' + code, { reliable: true });
+      conn.on('open', () => {
+        conns[conn.peer] = conn;
+        bindConnEvents(conn);
+        setStatus(`Đã vào phòng ${code}! Chờ Host bắt đầu...`, '#39ff14');
+        startHeartbeat();
+      });
+      conn.on('error', () => scheduleClientReconnect());
+    });
+    peer.on('disconnected', () => { if (peer && !peer.destroyed) try { peer.reconnect(); } catch (_) {} });
+    peer.on('error', err => { setStatus(`Lỗi kết nối (${err.type}), thử lại...`, '#ffae00'); scheduleClientReconnect(); });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const soloBtn = document.getElementById('modeSoloBtn');
+    const multiBtn = document.getElementById('modeMultiBtn');
+    const lobby = document.getElementById('multiLobby');
+    if (soloBtn && multiBtn && lobby) {
+      soloBtn.onclick = () => { soloBtn.classList.add('active'); multiBtn.classList.remove('active'); lobby.classList.add('hidden'); api.leave(); };
+      multiBtn.onclick = () => { multiBtn.classList.add('active'); soloBtn.classList.remove('active'); lobby.classList.remove('hidden'); };
+    }
+    const hBtn = document.getElementById('hostRoomBtn');
+    const jBtn = document.getElementById('joinRoomBtn');
+    const cBtn = document.getElementById('copyCodeBtn');
+    if (hBtn) hBtn.onclick = hostRoom;
+    if (jBtn) jBtn.onclick = joinRoom;
+    if (cBtn) cBtn.onclick = () => {
+      if (!api.roomCode) return;
+      navigator.clipboard?.writeText(api.roomCode);
+      cBtn.textContent = 'ĐÃ COPY ✓';
+      setTimeout(() => { cBtn.textContent = 'COPY'; }, 1200);
+    };
+  });
+
+  return api;
+})();
