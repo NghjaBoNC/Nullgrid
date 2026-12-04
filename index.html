@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>NULLGRID v0.4</title>
-<link rel="stylesheet" href="style.css">
+<title>NULLGRID v0.5</title>
+<link rel="stylesheet" href="style.css?v=0.5">
+<link rel="stylesheet" href="hub.css?v=0.5">
 </head>
 <body>
 <canvas id="gameCanvas"></canvas>
@@ -20,58 +21,59 @@
   <div class="wave-box"><div id="waveLabel">WAVE 1</div><div id="waveTimer">30</div></div>
   <div class="hud-col right">
     <div class="pill c-cyan" id="hudSlots">LÕI: 1/6</div>
-    <div class="pill c-lime hidden" id="hudNet">P2P: 1P</div>
+    <div class="pill c-lime hidden" id="hudNet">TEAM: 1P</div>
   </div>
 </div>
 
 <div id="dashBtn" class="hidden"><span>DASH</span><div id="dashDots">⚡⚡</div></div>
 
-<!-- START HUB -->
+<!-- START HUB v0.5 -->
 <div id="startScreen" class="overlay start-hub">
-  <div class="sys-badge">● SYSTEM ONLINE // v0.4 CYBER-ARENA</div>
-  <div class="logo">NULLGRID</div>
-  <div class="sub">SINH TỒN NEON • HỢP NHẤT VŨ KHÍ • P2P CO-OP</div>
-
-  <div class="mode-tabs">
-    <button id="modeSoloBtn" class="mode-tab active">⚡ ĐƠN ĐẤU (SOLO)</button>
-    <button id="modeMultiBtn" class="mode-tab">🌐 ĐỒNG ĐỘI (CO-OP)</button>
+  <div class="cyber-header">
+    <div class="sys-badge"><span class="dot-live"></span> SYS.VER 0.5 // NEON PROTOCOL</div>
+    <div class="logo">NULLGRID</div>
+    <div class="sub">SINH TỒN ARENA • HỢP NHẤT VŨ KHÍ • P2P CO-OP</div>
   </div>
 
-  <!-- SẢNH MULTIPLAYER P2P -->
+  <div class="mode-tabs">
+    <button id="modeSoloBtn" class="mode-tab active">ĐƠN ĐẤU (SOLO)</button>
+    <button id="modeMultiBtn" class="mode-tab">ĐỒNG ĐỘI (CO-OP)</button>
+  </div>
+
   <div id="multiLobby" class="lobby-box hidden">
     <div class="lobby-row">
-      <button id="hostRoomBtn" class="btn-act merge">TẠO PHÒNG</button>
+      <button id="hostRoomBtn" class="cyber-btn green">+ TẠO PHÒNG</button>
       <div id="roomCodeBox" class="room-code">MÃ: ----</div>
-      <button id="copyCodeBtn" class="btn-act sell hidden">COPY</button>
+      <button id="copyCodeBtn" class="cyber-btn amber hidden">COPY</button>
     </div>
     <div class="lobby-row">
-      <input id="joinCodeInput" class="code-input" type="tel" maxlength="4" placeholder="Nhập mã 4 số...">
-      <button id="joinRoomBtn" class="btn-act fusion">VÀO PHÒNG</button>
+      <input id="joinCodeInput" class="code-input" type="tel" maxlength="4" placeholder="NHẬP MÃ 4 SỐ">
+      <button id="joinRoomBtn" class="cyber-btn cyan">KẾT NỐI</button>
     </div>
-    <div id="lobbyStatus" class="lobby-status">Chế độ Co-op 2–4 người qua WebRTC P2P.</div>
+    <div id="lobbyStatus" class="lobby-status">Hỗ trợ tối đa 4 người cùng phòng qua WebRTC P2P.</div>
     <div id="lobbyPlayers" class="lobby-players"></div>
   </div>
 
-  <div class="section-label">CHỌN CHIP VŨ KHÍ KHỞI ĐẦU</div>
+  <div class="section-label"><span>◢ CHỌN LÕI VŨ KHÍ KHỞI ĐẦU</span><span>5 LOẠI</span></div>
   <div id="starterList" class="starter-grid"></div>
 
   <div class="start-actions">
-    <button id="openGuideBtn" class="btn-reroll">📖 FUSION</button>
-    <button id="startBtn" class="btn-main flex-2">KHỞI CHẠY HỆ THỐNG</button>
+    <button id="openGuideBtn" class="cyber-btn amber">FUSION ĐỎ</button>
+    <button id="startBtn" class="btn-main flex-2">KHỞI CHẠY HỆ THỐNG ▶</button>
   </div>
 </div>
 
-<!-- MODAL CÔNG THỨC FUSION -->
+<!-- MODAL FUSION -->
 <div id="guideModal" class="overlay hidden">
   <div class="lobby-box" style="max-width:400px;">
-    <h3 style="color:#ff2a55;margin-bottom:8px;font-size:14px;">☢️ CÔNG THỨC FUSION ĐỎ (2 CHIP VÀNG)</h3>
+    <h3 style="color:#ff2a55;margin-bottom:10px;font-size:14px;letter-spacing:1px;">◢ CÔNG THỨC FUSION ĐỎ (2 CHIP VÀNG)</h3>
     <div class="guide-list">
-      <div>⚡ <b>Laser</b> + 🪐 <b>Quỹ Đạo</b> ➔ <b>Twin Gyro</b> (2 tia quay quét)</div>
-      <div>⚡ <b>Laser</b> + ⛓️ <b>Hồ Quang</b> ➔ <b>Prism Storm</b> (Laser tóe sét)</div>
-      <div>🌀 <b>Xung Kích</b> + 🪐 <b>Quỹ Đạo</b> ➔ <b>Hố Đen</b> (Hút & nổ)</div>
-      <div>🔫 <b>Đạn Xung</b> + ⚡ <b>Laser</b> ➔ <b>Railgun</b> (Xuyên giáp siêu tốc)</div>
+      <div><b>Laser + Quỹ Đạo</b> ➔ <span class="c-red">Twin Gyro</span> (2 tia quay quét 3s/vòng)</div>
+      <div><b>Laser + Hồ Quang</b> ➔ <span class="c-red">Prism Storm</span> (Tia laser tóe sét lan)</div>
+      <div><b>Xung Kích + Quỹ Đạo</b> ➔ <span class="c-red">Hố Đen</span> (Hút quái & kích nổ)</div>
+      <div><b>Đạn Xung + Laser</b> ➔ <span class="c-red">Railgun</span> (Xả chùm tia xuyên giáp)</div>
     </div>
-    <div class="sub-mini" style="margin:8px 0;">* Tối đa 2 kỹ năng Fusion khác nhau trong 1 trận.</div>
+    <div class="sub-mini" style="margin:10px 0;">* Giới hạn tối đa 2 kỹ năng Fusion khác nhau trong 1 trận.</div>
     <button id="closeGuideBtn" class="btn-main" style="width:100%;">ĐÃ HIỂU</button>
   </div>
 </div>
@@ -110,9 +112,9 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="data.js"></script>
-<script src="net.js"></script>
-<script src="shop.js"></script>
-<script src="game.js"></script>
+<script src="data.js?v=0.5"></script>
+<script src="net.js?v=0.5"></script>
+<script src="shop.js?v=0.5"></script>
+<script src="game.js?v=0.5"></script>
 </body>
 </html>
