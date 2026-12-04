@@ -30,12 +30,12 @@ const WEAPONS = {
   seeker:    { name: 'Tên Lửa Mini', isMelee: false, dmg: 13, cd: 0.68, range: 580, area: 1.0, baseCost: 16, desc: 'Phóng loạt tên lửa tự tìm mục tiêu tầm siêu xa, rỉa quái cực chuẩn.' },
 
   // === 7 VŨ KHÍ FUSION ĐỎ (2 CHIP VÀNG) ===
-  fusion_gyro:        { name: 'Twin Gyro',       isFusion: true, isMelee: true,  dmg: 24, cd: 0.10, range: 270, area: 1.2, baseCost: 50, desc: 'FUSION: 2 tia laser quay quét 360° liên tục quanh người.' },
+  fusion_gyro:        { name: 'Twin Gyro',       isFusion: true, isMelee: true,  dmg: 24, cd: 0.10, range: 175, area: 1.2, baseCost: 50, desc: 'FUSION: 2 tia laser quay quét cận chiến (ĐK max 350px, tầm dư hóa sát thương).' },
   fusion_prism:       { name: 'Prism Storm',     isFusion: true, isMelee: false, dmg: 26, cd: 0.72, range: 460, area: 1.2, baseCost: 50, desc: 'FUSION: Tia laser xuyên thấu đồng thời phóng sét lan.' },
-  fusion_singularity: { name: 'Hố Đen',          isFusion: true, isMelee: true,  dmg: 32, cd: 1.15, range: 230, area: 1.3, baseCost: 50, desc: 'FUSION: Hút quái vào tâm rồi kích nổ trọng lực.' },
-  fusion_railgun:     { name: 'Railgun',         isFusion: true, isMelee: false, dmg: 22, cd: 0.34, range: 500, area: 1.2, baseCost: 50, desc: 'FUSION: Xả chùm tia xuyên giáp tốc độ siêu thanh.' },
+  fusion_singularity: { name: 'Hố Đen',          isFusion: true, isMelee: true,  dmg: 32, cd: 1.15, range: 230, area: 1.3, baseCost: 50, desc: 'FUSION: Hút quái (tầm max 200%), càng sát càng làm chậm tới 80% rồi kích nổ.' },
+  fusion_railgun:     { name: 'Railgun',         isFusion: true, isMelee: false, dmg: 22, cd: 0.34, range: 500, area: 1.2, baseCost: 50, desc: 'FUSION: Tia xuyên giáp nảy bật 3 lần qua biên đấu trường (+15% ST mỗi lần nảy).' },
   fusion_vortex:      { name: 'Bão Kiếm Cưa',    isFusion: true, isMelee: true,  dmg: 18, cd: 0.14, range: 175, area: 1.3, baseCost: 50, desc: 'FUSION: Vòng xoáy kiếm cưa 360° nghiền nát mọi kẻ địch áp sát.' },
-  fusion_meteor:      { name: 'Mưa Thiên Thạch', isFusion: true, isMelee: false, dmg: 28, cd: 0.62, range: 580, area: 1.3, baseCost: 50, desc: 'FUSION: Dội tên lửa plasma tự tìm mục tiêu nổ lan diện rộng.' },
+  fusion_meteor:      { name: 'Oanh Tạc Quỹ Đạo', isFusion: true, isMelee: false, dmg: 28, cd: 0.62, range: 580, area: 1.3, baseCost: 50, desc: 'FUSION: Dội tên lửa plasma tự tìm mục tiêu nổ lan diện rộng.' },
   fusion_quake:       { name: 'Thương Chấn Địa', isFusion: true, isMelee: true,  dmg: 36, cd: 0.82, range: 290, area: 1.3, baseCost: 50, desc: 'FUSION: Đâm thương xuyên thấu tạo chuỗi địa chấn nổ dọc đường.' }
 };
 

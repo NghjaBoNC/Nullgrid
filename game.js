@@ -434,14 +434,32 @@
         }
       } else if (wObj.id === 'fusion_gyro' && wObj.timer <= 0) {
         wObj.timer = cd;
+        const gyroR = Math.min(175, range);
+        const gyroDmg = dmg * (1 + Math.max(0, range - 175) / 175 * 0.35);
         const beamCount = 2 + (s.bonusProj || 0);
+        const prevBase = (wObj.lastGyroAng !== undefined) ? wObj.lastGyroAng : p.gyroAngle;
+        let sweep = p.gyroAngle - prevBase;
+        if (sweep < 0) sweep += Math.PI * 2;
+        sweep = Math.min(Math.PI * 1.9, Math.max(0, sweep));
         for (let k = 0; k < beamCount; k++) {
-          const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
-          const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
+          const off = (k * Math.PI * 2) / beamCount;
+          const a1 = prevBase + off, a2 = p.gyroAngle + off;
+          const ex = p.x + Math.cos(a2) * gyroR, ey = p.y + Math.sin(a2) * gyroR;
           for (const e of state.enemies) {
-            if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 10) dealDamage(e, dmg, '#ff2a55');
+            if (e.dead) continue;
+            const d = Math.hypot(e.x - p.x, e.y - p.y);
+            if (d > gyroR + e.r + 10) continue;
+            let hit = distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 10;
+            if (!hit && sweep > 0.001) {
+              const eAng = Math.atan2(e.y - p.y, e.x - p.x);
+              const rel = ((eAng - a1) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+              const pad = Math.asin(Math.min(1, (e.r + 10) / Math.max(1, d)));
+              if (rel <= sweep + pad || rel >= Math.PI * 2 - pad) hit = true;
+            }
+            if (hit) dealDamage(e, gyroDmg, '#ff2a55');
           }
         }
+        wObj.lastGyroAng = p.gyroAngle;
       } else if (wObj.id === 'fusion_prism' && wObj.timer <= 0) {
         const pool = getNearestEnemies(p.x, p.y, range, Math.max(projCount, 3));
         if (!pool.length) continue;
@@ -459,11 +477,17 @@
           }
         }
       } else if (wObj.id === 'fusion_singularity') {
-        const pullRadius = range * area;
+        const pullRadius = Math.min(def.range * 2.0, range * area);
         for (const e of state.enemies) {
           if (e.dead) continue;
           const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
-          if (d < pullRadius && d > 75) { e.x += (dx / d) * 145 * dt; e.y += (dy / d) * 145 * dt; }
+          if (d < pullRadius && d > 1) {
+            const slowRatio = 0.80 * Math.max(0, Math.min(1, 1 - d / pullRadius));
+            const baseSpd = e.speed || 100;
+            const netPull = (d > 75 ? 145 : 0) - baseSpd * slowRatio;
+            e.x += (dx / d) * netPull * dt;
+            e.y += (dy / d) * netPull * dt;
+          }
         }
         if (wObj.timer <= 0) {
           wObj.timer = jitterCd(cd);
@@ -477,23 +501,38 @@
         if (!pool.length) continue;
         wObj.timer = jitterCd(cd);
         const baseAng = jitterAngle(Math.atan2(pool[0].y - p.y, pool[0].x - p.x), 0.06);
+        const arenaMax = (typeof CONFIG !== 'undefined' && CONFIG.ARENA_SIZE) ? CONFIG.ARENA_SIZE : 1600;
         for (let k = 0; k < projCount; k++) {
           const ang = baseAng + (k - (projCount - 1) / 2) * 0.09;
-          const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
-          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#ff2a55', width: 7, life: 0.14 });
-          for (const e of state.enemies) {
-            if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 12) dealDamage(e, dmg, '#ff2a55');
+          let cx = p.x, cy = p.y, rdx = Math.cos(ang), rdy = Math.sin(ang);
+          for (let b = 0; b <= 3; b++) {
+            const tx = rdx > 0 ? (arenaMax - cx) / rdx : (rdx < 0 ? -cx / rdx : 1e9);
+            const ty = rdy > 0 ? (arenaMax - cy) / rdy : (rdy < 0 ? -cy / rdy : 1e9);
+            const tHit = Math.max(10, Math.min(tx, ty, 1500));
+            const nx = cx + rdx * tHit, ny = cy + rdy * tHit;
+            state.beams.push({ x1: cx, y1: cy, x2: nx, y2: ny, color: b === 0 ? '#ff2a55' : '#00f3ff', width: Math.max(4, 7 - b), life: 0.18 + b * 0.03 });
+            const segDmg = dmg * (1 + b * 0.15);
+            for (const e of state.enemies) {
+              if (!e.dead && distToSegment(e.x, e.y, cx, cy, nx, ny) <= e.r + 12) dealDamage(e, segDmg, b === 0 ? '#ff2a55' : '#00f3ff');
+            }
+            if (tx < ty) rdx = -rdx; else rdy = -rdy;
+            cx = nx + rdx * 2; cy = ny + rdy * 2;
           }
         }
       } else if (wObj.id === 'fusion_vortex' && wObj.timer <= 0) {
         wObj.timer = jitterCd(cd);
         const vortexR = range * area;
-        const blades = 3 + projCount;
+        const blades = 5 + projCount;
         for (let k = 0; k < blades; k++) {
           const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
           const vx = p.x + Math.cos(ang) * (vortexR * 0.78), vy = p.y + Math.sin(ang) * (vortexR * 0.78);
           for (const e of state.enemies) {
-            if (!e.dead && Math.hypot(e.x - vx, e.y - vy) <= e.r + 22 * area) dealDamage(e, dmg, '#ff2a55');
+            if (!e.dead && Math.hypot(e.x - vx, e.y - vy) <= e.r + 24 * area) {
+              dealDamage(e, dmg, '#ff2a55');
+              const kd = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+              e.x += ((e.x - p.x) / kd) * 14;
+              e.y += ((e.y - p.y) / kd) * 14;
+            }
           }
         }
       } else if (wObj.id === 'fusion_meteor' && wObj.timer <= 0) {
@@ -986,21 +1025,21 @@
             drawSawBlade(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 13 * area, -p.sawAngle * 3, color);
           }
         } else if (wObj.id === 'fusion_vortex') {
-          const vortexR = range * area, blades = 3 + projCount;
+          const vortexR = range * area, blades = 5 + projCount;
           for (let k = 0; k < blades; k++) {
             const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
-            drawSawBlade(p.x + Math.cos(ang) * (vortexR * 0.78), p.y + Math.sin(ang) * (vortexR * 0.78), 20 * area, p.sawAngle * 4, '#ff2a55');
+            drawSawBlade(p.x + Math.cos(ang) * (vortexR * 0.78), p.y + Math.sin(ang) * (vortexR * 0.78), 24 * area, p.sawAngle * 4, '#ff2a55');
           }
         } else if (wObj.id === 'fusion_gyro') {
-          const beamCount = 2 + (s.bonusProj || 0);
+          const gyroR = Math.min(175, range), beamCount = 2 + (s.bonusProj || 0);
           for (let k = 0; k < beamCount; k++) {
             const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
             ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 7; ctx.beginPath();
-            ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(ang) * range, p.y + Math.sin(ang) * range); ctx.stroke();
+            ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(ang) * gyroR, p.y + Math.sin(ang) * gyroR); ctx.stroke();
           }
         } else if (wObj.id === 'fusion_singularity') {
           ctx.strokeStyle = 'rgba(255, 42, 85, 0.25)'; ctx.lineWidth = 2; ctx.beginPath();
-          ctx.arc(p.x, p.y, range * area, 0, Math.PI * 2); ctx.stroke();
+          ctx.arc(p.x, p.y, Math.min(def.range * 2.0, range * area), 0, Math.PI * 2); ctx.stroke();
         }
       }
     }
