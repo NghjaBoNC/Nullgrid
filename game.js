@@ -2,7 +2,7 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, DPR = 1, nextEnemyUid = 1, nextShardId = 1, nextChestId = 1;
-  const peerSmooth = {}; // Lưu tọa độ nội suy 60fps của đồng đội
+  const peerSmooth = {};
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -22,7 +22,7 @@
     enemies: [], bullets: [], enemyBullets: [],
     shards: [], collectedSids: new Set(),
     chests: [], collectedCids: new Set(), pendingChests: [],
-    beams: [], rings: [], arcs: [], particles: [], floatTexts: []
+    beams: [], rings: [], arcs: [], slashes: [], particles: [], floatTexts: []
   };
 
   function gainExp(amount) {
@@ -47,11 +47,12 @@
     state.player = {
       x: CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 80,
       y: CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 80,
-      vx: 0, vy: 0,
-      r: 16, hp: s.finalMaxHp, maxHp: s.finalMaxHp, invuln: 0,
+      vx: 0, vy: 0, r: 16,
+      hp: s.finalMaxHp, maxHp: s.finalMaxHp, invuln: 0,
       downed: false, reviveProg: 0,
-      dashCharges: 2, maxDash: 2, dashRecharge: 0, dashActive: 0,
-      dashDirX: 1, dashDirY: 0, orbitAngle: 0, gyroAngle: 0
+      dashCharges: s.finalMaxDash, maxDash: s.finalMaxDash, dashRecharge: 0, dashActive: 0,
+      dashDirX: 1, dashDirY: 0,
+      orbitAngle: 0, sawAngle: 0, gyroAngle: 0
     };
   }
 
@@ -143,12 +144,14 @@
     state.enemies = []; state.bullets = []; state.enemyBullets = [];
     state.shards = []; state.collectedSids = new Set();
     state.chests = []; state.collectedCids = new Set(); state.pendingChests = [];
-    state.beams = []; state.rings = []; state.arcs = []; state.particles = []; state.floatTexts = [];
+    state.beams = []; state.rings = []; state.arcs = []; state.slashes = [];
+    state.particles = []; state.floatTexts = [];
 
     p.x = CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 90;
     p.y = CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 90;
     p.vx = 0; p.vy = 0;
     p.maxHp = s.finalMaxHp;
+    p.maxDash = s.finalMaxDash;
     p.downed = false; p.reviveProg = 0;
     p.hp = Math.min(p.maxHp, Math.max(Math.round(p.maxHp * 0.5), p.hp + Math.round(p.maxHp * 0.12)));
     p.dashCharges = p.maxDash; p.dashActive = 0; p.invuln = 0.9;
@@ -182,6 +185,12 @@
 
   function jitterCd(cd) { return cd * (0.84 + Math.random() * 0.32); }
   function jitterAngle(ang, spread = 0.08) { return ang + (Math.random() - 0.5) * spread; }
+  function angleDiff(a, b) {
+    let d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
 
   function getNearestEnemies(x, y, maxRange, limit = 4) {
     const list = [];
@@ -242,6 +251,16 @@
     }
   }
 
+  function explodeArea(x, y, radius, dmg, color) {
+    state.rings.push({ x, y, r: 12, maxR: radius, color, life: 0.25, maxLife: 0.25 });
+    spawnParticles(x, y, color, 8, 150);
+    for (const e of state.enemies) {
+      if (!e.dead && Math.hypot(e.x - x, e.y - y) <= radius + e.r) {
+        dealDamage(e, dmg, color);
+      }
+    }
+  }
+
   function fireChainLightning(startEnemy, dmg, jumps, chainRadius, color) {
     const visited = new Set([startEnemy]);
     let curr = startEnemy, currDmg = dmg;
@@ -265,33 +284,23 @@
     const p = state.player, s = state.stats;
     if (p.downed) return;
     p.orbitAngle += s.finalRotSpeed * dt;
+    p.sawAngle += s.finalRotSpeed * 1.65 * dt;
     p.gyroAngle += s.finalRotSpeed * dt;
 
     for (let slot = 0; slot < 6; slot++) {
       const wObj = state.weapons[slot];
       if (!wObj) continue;
       const def = WEAPONS[wObj.id], color = TIERS[wObj.tier].color;
-      const dmg = def.dmg * TIERS[wObj.tier].mult * s.finalDmgMult;
+      const typeMult = def.isMelee ? s.finalMeleeMult : s.finalRangedMult;
+      const dmg = def.dmg * TIERS[wObj.tier].mult * s.finalDmgMult * typeMult;
       const cd = def.cd / s.finalAtkSpeedMult;
       const range = def.range * s.finalRangeMult;
       const area = (def.area || 1) * s.finalAreaMult;
       const projCount = Math.max(1, 1 + (s.bonusProj || 0));
+      const pierceTotal = 1 + (s.pierceBonus || 0);
       wObj.timer = (wObj.timer || 0) - dt;
 
-      if (wObj.id === 'laser' && wObj.timer <= 0) {
-        const pool = getNearestEnemies(p.x, p.y, range, Math.max(projCount, 4));
-        if (!pool.length) continue;
-        wObj.timer = jitterCd(cd);
-        for (let k = 0; k < projCount; k++) {
-          const t = pool[(slot + k) % pool.length];
-          const ang = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.09);
-          const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
-          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color, width: 4 * area, life: 0.16 });
-          for (const e of state.enemies) {
-            if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 7 * area) dealDamage(e, dmg, color);
-          }
-        }
-      } else if (wObj.id === 'orbital' && wObj.timer <= 0) {
+      if (wObj.id === 'orbital' && wObj.timer <= 0) {
         wObj.timer = jitterCd(cd);
         const slotRange = range + ((slot % 2) * 20 - 10), slotOffset = slot * 1.05;
         for (let k = 0; k < projCount; k++) {
@@ -317,13 +326,71 @@
             }
           }
         }
+      } else if (wObj.id === 'blade' && wObj.timer <= 0) {
+        const slashR = range * area;
+        const pool = getNearestEnemies(p.x, p.y, slashR * 1.1, 2);
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        const baseAng = Math.atan2(pool[0].y - p.y, pool[0].x - p.x);
+        const arcHalf = 1.15;
+        for (let k = 0; k < projCount; k++) {
+          const ang = baseAng + (k * Math.PI * 2) / projCount;
+          state.slashes.push({ x: p.x, y: p.y, r: slashR, ang, arcHalf, color, life: 0.2, maxLife: 0.2 });
+          for (const e of state.enemies) {
+            if (e.dead) continue;
+            const d = Math.hypot(e.x - p.x, e.y - p.y);
+            if (d <= slashR + e.r && Math.abs(angleDiff(Math.atan2(e.y - p.y, e.x - p.x), ang)) <= arcHalf) {
+              dealDamage(e, dmg, color);
+              const pa = Math.atan2(e.y - p.y, e.x - p.x);
+              e.x += Math.cos(pa) * 24; e.y += Math.sin(pa) * 24;
+            }
+          }
+        }
+      } else if (wObj.id === 'saw' && wObj.timer <= 0) {
+        wObj.timer = jitterCd(cd);
+        const sawCount = 1 + projCount;
+        const slotRange = range * 0.85 + (slot % 2) * 16;
+        for (let k = 0; k < sawCount; k++) {
+          const ang = p.sawAngle + slot * 0.8 + (k * Math.PI * 2) / sawCount;
+          const sx = p.x + Math.cos(ang) * slotRange, sy = p.y + Math.sin(ang) * slotRange;
+          for (const e of state.enemies) {
+            if (!e.dead && Math.hypot(e.x - sx, e.y - sy) <= e.r + 15 * area) dealDamage(e, dmg, color);
+          }
+        }
+      } else if (wObj.id === 'spear' && wObj.timer <= 0) {
+        const pool = getNearestEnemies(p.x, p.y, range, 3);
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        const t = pool[slot % pool.length];
+        const baseAng = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.08);
+        for (let k = 0; k < projCount; k++) {
+          const ang = baseAng + (k - (projCount - 1) / 2) * 0.16;
+          const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
+          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color, width: 8 * area, life: 0.16, isSpear: true });
+          for (const e of state.enemies) {
+            if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 12 * area) dealDamage(e, dmg, color);
+          }
+        }
+      } else if (wObj.id === 'laser' && wObj.timer <= 0) {
+        const pool = getNearestEnemies(p.x, p.y, range, Math.max(projCount, 4));
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        for (let k = 0; k < projCount; k++) {
+          const t = pool[(slot + k) % pool.length];
+          const ang = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.09);
+          const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
+          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color, width: 4 * area, life: 0.16 });
+          for (const e of state.enemies) {
+            if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 7 * area) dealDamage(e, dmg, color);
+          }
+        }
       } else if (wObj.id === 'pulse' && wObj.timer <= 0) {
         const pool = getNearestEnemies(p.x, p.y, range, 3);
         if (!pool.length) continue;
         wObj.timer = jitterCd(cd);
         const target = pool[slot % pool.length];
         const baseAng = jitterAngle(Math.atan2(target.y - p.y, target.x - p.x), 0.1);
-        const pierce = wObj.tier >= 3 ? 2 : 1;
+        const pierce = pierceTotal + (wObj.tier >= 3 ? 1 : 0);
         for (let k = 0; k < projCount; k++) {
           const a = baseAng + (k - (projCount - 1) / 2) * 0.12, spd = 630 + (Math.random() - 0.5) * 60;
           state.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, color, life: range / 620 + 0.1, pierce, hitSet: new Set() });
@@ -336,6 +403,35 @@
         state.arcs.push({ x1: p.x, y1: p.y, x2: first.x, y2: first.y, color, life: 0.18 });
         dealDamage(first, dmg, color);
         fireChainLightning(first, dmg, 3 + (s.bonusProj || 0), 175 * area, color);
+      } else if (wObj.id === 'mortar' && wObj.timer <= 0) {
+        const pool = getNearestEnemies(p.x, p.y, range, 3);
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        for (let k = 0; k < projCount; k++) {
+          const t = pool[(slot + k) % pool.length];
+          const ang = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.12);
+          const dist = Math.min(range, Math.hypot(t.x - p.x, t.y - p.y));
+          const spd = 410;
+          state.bullets.push({
+            x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+            dmg, color, life: Math.max(0.2, dist / spd), pierce: 1,
+            isMortar: true, aoe: 78 * area, r: 7, hitSet: new Set()
+          });
+        }
+      } else if (wObj.id === 'seeker' && wObj.timer <= 0) {
+        const pool = getNearestEnemies(p.x, p.y, range, Math.max(projCount, 4));
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        for (let k = 0; k < projCount; k++) {
+          const t = pool[k % pool.length];
+          const baseAng = Math.atan2(t.y - p.y, t.x - p.x) + (k - (projCount - 1) / 2) * 0.35;
+          const spd = 470;
+          state.bullets.push({
+            x: p.x, y: p.y, vx: Math.cos(baseAng) * spd, vy: Math.sin(baseAng) * spd,
+            dmg, color, life: range / 440 + 0.25, pierce: pierceTotal,
+            homing: true, speed: spd, r: 5.5, hitSet: new Set()
+          });
+        }
       } else if (wObj.id === 'fusion_gyro' && wObj.timer <= 0) {
         wObj.timer = cd;
         const beamCount = 2 + (s.bonusProj || 0);
@@ -367,7 +463,7 @@
         for (const e of state.enemies) {
           if (e.dead) continue;
           const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
-          if (d < pullRadius && d > 75) { e.x += (dx / d) * 140 * dt; e.y += (dy / d) * 140 * dt; }
+          if (d < pullRadius && d > 75) { e.x += (dx / d) * 145 * dt; e.y += (dy / d) * 145 * dt; }
         }
         if (wObj.timer <= 0) {
           wObj.timer = jitterCd(cd);
@@ -389,6 +485,50 @@
             if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 12) dealDamage(e, dmg, '#ff2a55');
           }
         }
+      } else if (wObj.id === 'fusion_vortex' && wObj.timer <= 0) {
+        wObj.timer = jitterCd(cd);
+        const vortexR = range * area;
+        const blades = 3 + projCount;
+        for (let k = 0; k < blades; k++) {
+          const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
+          const vx = p.x + Math.cos(ang) * (vortexR * 0.78), vy = p.y + Math.sin(ang) * (vortexR * 0.78);
+          for (const e of state.enemies) {
+            if (!e.dead && Math.hypot(e.x - vx, e.y - vy) <= e.r + 22 * area) dealDamage(e, dmg, '#ff2a55');
+          }
+        }
+      } else if (wObj.id === 'fusion_meteor' && wObj.timer <= 0) {
+        const pool = getNearestEnemies(p.x, p.y, range, 4);
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        const count = 1 + projCount;
+        for (let k = 0; k < count; k++) {
+          const t = pool[k % pool.length];
+          const ang = Math.atan2(t.y - p.y, t.x - p.x) + (k - (count - 1) / 2) * 0.3;
+          const spd = 510;
+          state.bullets.push({
+            x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+            dmg, color: '#ff2a55', life: range / 480 + 0.25, pierce: 1,
+            homing: true, speed: spd, isMortar: true, aoe: 95 * area, r: 7, hitSet: new Set()
+          });
+        }
+      } else if (wObj.id === 'fusion_quake' && wObj.timer <= 0) {
+        const pool = getNearestEnemies(p.x, p.y, range, 3);
+        if (!pool.length) continue;
+        wObj.timer = jitterCd(cd);
+        const baseAng = jitterAngle(Math.atan2(pool[0].y - p.y, pool[0].x - p.x), 0.06);
+        for (let k = 0; k < projCount; k++) {
+          const ang = baseAng + (k - (projCount - 1) / 2) * 0.16;
+          const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
+          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#ff2a55', width: 10 * area, life: 0.18, isSpear: true });
+          for (const e of state.enemies) {
+            if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 14 * area) dealDamage(e, dmg, '#ff2a55');
+          }
+          for (let step = 1; step <= 3; step++) {
+            const qx = p.x + Math.cos(ang) * (range * (step / 3));
+            const qy = p.y + Math.sin(ang) * (range * (step / 3));
+            explodeArea(qx, qy, 68 * area, dmg * 0.55, '#ff2a55');
+          }
+        }
       }
     }
   }
@@ -405,11 +545,11 @@
       if (Math.hypot(x - p.x, y - p.y) > 580) break;
     }
     const scale = (1 + (state.wave - 1) * 0.28 + Math.pow(Math.max(0, state.wave - 1), 2) * 0.022) * (1 + (teamSize - 1) * 0.45);
-    const spdMult = 1 + (s.enemySpeedMult || 0), roll = Math.random(), uid = nextEnemyUid++;
-    if (state.wave >= 4 && roll < 0.15) state.enemies.push({ uid, type: 'shooter', x, y, r: 16, hp: Math.round(32 * scale), speed: 80 * spdMult, color: '#ffae00', dmg: Math.round(12 + state.wave * 1.2), val: 2, shootCd: 2.3, flash: 0 });
-    else if (state.wave >= 3 && roll < 0.32) state.enemies.push({ uid, type: 'tank', x, y, r: 22, hp: Math.round(68 * scale), speed: 66 * spdMult, color: '#ff00aa', dmg: Math.round(15 + state.wave * 1.4), val: 2, flash: 0 });
-    else if (state.wave >= 2 && roll < 0.54) state.enemies.push({ uid, type: 'swift', x, y, r: 12, hp: Math.round(16 * scale), speed: 150 * spdMult, color: '#39ff14', dmg: Math.round(9 + state.wave), val: 1, flash: 0 });
-    else state.enemies.push({ uid, type: 'drone', x, y, r: 14, hp: Math.round(20 * scale), speed: (110 + Math.min(50, state.wave * 3.5)) * spdMult, color: '#ff2a55', dmg: Math.round(10 + state.wave), val: 1, flash: 0 });
+    const spdMult = Math.max(0.4, 1 + (s.enemySpeedMult || 0)), roll = Math.random(), uid = nextEnemyUid++;
+    if (state.wave >= 4 && roll < 0.15) state.enemies.push({ uid, type: 'shooter', x, y, r: 16, hp: Math.round(32 * scale), speed: 80 * spdMult, color: '#ffae00', dmg: Math.round(12 + state.wave * 1.2), val: 2, shootCd: 2.3, flash: 0, thornsCd: 0 });
+    else if (state.wave >= 3 && roll < 0.32) state.enemies.push({ uid, type: 'tank', x, y, r: 22, hp: Math.round(68 * scale), speed: 66 * spdMult, color: '#ff00aa', dmg: Math.round(15 + state.wave * 1.4), val: 2, flash: 0, thornsCd: 0 });
+    else if (state.wave >= 2 && roll < 0.54) state.enemies.push({ uid, type: 'swift', x, y, r: 12, hp: Math.round(16 * scale), speed: 150 * spdMult, color: '#39ff14', dmg: Math.round(9 + state.wave), val: 1, flash: 0, thornsCd: 0 });
+    else state.enemies.push({ uid, type: 'drone', x, y, r: 14, hp: Math.round(20 * scale), speed: (110 + Math.min(50, state.wave * 3.5)) * spdMult, color: '#ff2a55', dmg: Math.round(10 + state.wave), val: 1, flash: 0, thornsCd: 0 });
   }
 
   function spawnParticles(x, y, color, count, speed) {
@@ -463,18 +603,11 @@
     if (!NET.isActive()) return;
     for (const id in NET.peers) {
       if (id === NET.myId) continue;
-      const pr = NET.peers[id];
-      let sm = peerSmooth[id];
-      if (!sm || Math.hypot(pr.x - sm.x, pr.y - sm.y) > 260) {
-        peerSmooth[id] = { x: pr.x, y: pr.y };
-        continue;
-      }
-      // Dự đoán hướng di chuyển theo vận tốc + kéo mượt về tọa độ thực tế
-      sm.x += (pr.vx || 0) * dt;
-      sm.y += (pr.vy || 0) * dt;
+      const pr = NET.peers[id], sm = peerSmooth[id];
+      if (!sm || Math.hypot(pr.x - sm.x, pr.y - sm.y) > 260) { peerSmooth[id] = { x: pr.x, y: pr.y }; continue; }
+      sm.x += (pr.vx || 0) * dt; sm.y += (pr.vy || 0) * dt;
       const blend = 1 - Math.exp(-18 * dt);
-      sm.x += (pr.x - sm.x) * blend;
-      sm.y += (pr.y - sm.y) * blend;
+      sm.x += (pr.x - sm.x) * blend; sm.y += (pr.y - sm.y) * blend;
     }
   }
 
@@ -482,13 +615,11 @@
     if (!NET.isActive() || !NET.isHost) return;
     const list = Object.values(NET.peers);
     if (state.mode === 'play' && list.length > 0 && list.every(pr => pr.downed)) {
-      NET.broadcast('team_over', {});
-      triggerTeamGameOver();
+      NET.broadcast('team_over', {}); triggerTeamGameOver();
     } else if (state.mode === 'shop' && list.length > 0 && list.every(pr => pr.ready)) {
       state.wave++;
       list.forEach(pr => { pr.ready = false; pr.downed = false; });
-      NET.broadcast('next_wave', { wave: state.wave });
-      startWave();
+      NET.broadcast('next_wave', { wave: state.wave }); startWave();
     }
   }
 
@@ -502,8 +633,7 @@
     const target = NET.peers[fromId];
     if (target.justRevived && data.downed) { data.downed = false; data.hp = Math.round(target.maxHp * 0.5); }
     else target.justRevived = false;
-    Object.assign(target, data);
-    checkTeamConditions();
+    Object.assign(target, data); checkTeamConditions();
   });
 
   NET.on('hit_enemy', data => {
@@ -551,39 +681,29 @@
     const localMap = new Map(state.enemies.map(e => [e.uid, e]));
     state.enemies = snap.enemies.map(se => {
       const loc = localMap.get(se.uid);
-      return loc ? Object.assign(loc, { tx: se.x, ty: se.y, hp: se.hp, dead: se.dead }) : Object.assign({}, se, { tx: se.x, ty: se.y, flash: 0 });
+      return loc ? Object.assign(loc, { tx: se.x, ty: se.y, hp: se.hp, dead: se.dead }) : Object.assign({}, se, { tx: se.x, ty: se.y, flash: 0, thornsCd: 0 });
     });
     state.enemyBullets = snap.enemyBullets || [];
 
-    // Giữ nguyên tọa độ hút nam châm trên máy Client, không để gói mạng Host kéo giật ngược lại
     const shardMap = new Map(state.shards.map(s => [s.sid, s]));
-    state.shards = (snap.shards || [])
-      .filter(sh => !state.collectedSids.has(sh.sid))
-      .map(sh => {
-        const loc = shardMap.get(sh.sid);
-        if (loc) {
-          loc.val = sh.val;
-          return loc;
-        }
-        return { sid: sh.sid, x: sh.x, y: sh.y, sx: sh.x, sy: sh.y, val: sh.val, magnetized: false };
-      });
+    state.shards = (snap.shards || []).filter(sh => !state.collectedSids.has(sh.sid)).map(sh => {
+      const loc = shardMap.get(sh.sid);
+      if (loc) { loc.val = sh.val; return loc; }
+      return { sid: sh.sid, x: sh.x, y: sh.y, sx: sh.x, sy: sh.y, val: sh.val, magnetized: false };
+    });
 
     const chestMap = new Map(state.chests.map(c => [c.cid, c]));
-    state.chests = (snap.chests || [])
-      .filter(ch => !state.collectedCids.has(ch.cid))
-      .map(ch => {
-        const loc = chestMap.get(ch.cid);
-        if (loc) return loc;
-        return { cid: ch.cid, x: ch.x, y: ch.y, cx: ch.x, cy: ch.y, tier: ch.tier, magnetized: false };
-      });
+    state.chests = (snap.chests || []).filter(ch => !state.collectedCids.has(ch.cid)).map(ch => {
+      const loc = chestMap.get(ch.cid);
+      return loc || { cid: ch.cid, x: ch.x, y: ch.y, cx: ch.x, cy: ch.y, tier: ch.tier, magnetized: false };
+    });
   });
 
   function update(dt) {
     if (NET.isActive()) {
       NET.syncAccum += dt;
       if (NET.syncAccum >= 0.04) {
-        NET.syncAccum = 0;
-        syncMyPeerObj();
+        NET.syncAccum = 0; syncMyPeerObj();
         if (NET.isHost) {
           NET.broadcast('world_snap', {
             mode: state.mode, wave: state.wave, peers: NET.peers, waveTime: state.waveTime,
@@ -593,14 +713,11 @@
             chests: state.chests.map(ch => ({ cid: ch.cid, x: ch.cx ?? Math.round(ch.x), y: ch.cy ?? Math.round(ch.y), tier: ch.tier }))
           });
           checkTeamConditions();
-        } else {
-          NET.sendToHost('peer_state', NET.peers[NET.myId]);
-        }
+        } else { NET.sendToHost('peer_state', NET.peers[NET.myId]); }
       }
     }
 
     if (state.mode !== 'play') return;
-
     updatePeerInterpolation(dt);
 
     if (!NET.isActive() || NET.isHost) {
@@ -608,8 +725,7 @@
       if (state.waveTime <= 0) {
         for (const id in NET.peers) NET.peers[id].downed = false;
         if (NET.isActive() && NET.isHost) NET.broadcast('open_shop', { wave: state.wave });
-        beginPostWaveFlow(state);
-        return;
+        beginPostWaveFlow(state); return;
       }
     }
 
@@ -620,40 +736,29 @@
     if (!p.downed) {
       const netRegen = (s.regen || 0) - (s.selfDrain || 0);
       if (netRegen !== 0) p.hp = Math.min(p.maxHp, Math.max(netRegen < 0 ? 1 : 0, p.hp + netRegen * dt));
-
       if (p.dashCharges < p.maxDash) {
         p.dashRecharge += dt;
         if (p.dashRecharge >= s.finalDashCd) { p.dashRecharge = 0; p.dashCharges++; updateDashUI(); }
       }
-
       let mx = input.moveX, my = input.moveY;
       const kx = (input.keys['KeyD'] || input.keys['ArrowRight'] ? 1 : 0) - (input.keys['KeyA'] || input.keys['ArrowLeft'] ? 1 : 0);
       const ky = (input.keys['KeyS'] || input.keys['ArrowDown'] ? 1 : 0) - (input.keys['KeyW'] || input.keys['ArrowUp'] ? 1 : 0);
       if (kx || ky) { const kd = Math.hypot(kx, ky); mx = kx / kd; my = ky / kd; }
-
-      if (p.dashActive > 0) {
-        p.dashActive -= dt;
-        p.vx = p.dashDirX * 720; p.vy = p.dashDirY * 720;
-      } else {
+      if (p.dashActive > 0) { p.dashActive -= dt; p.vx = p.dashDirX * 720; p.vy = p.dashDirY * 720; }
+      else {
         if (Math.hypot(mx, my) > 0.1) { p.dashDirX = mx; p.dashDirY = my; }
         p.vx = mx * s.finalSpeed; p.vy = my * s.finalSpeed;
       }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.x = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.x));
-      p.y = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.y));
+      p.x = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.x + p.vx * dt));
+      p.y = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.y + p.vy * dt));
 
       if (NET.isActive()) {
         for (const id in NET.peers) {
-          const other = NET.peers[id];
-          const sm = peerSmooth[id] || other;
-          if (id !== NET.myId && other.downed && Math.hypot(sm.x - p.x, sm.y - p.y) <= 65) {
-            NET.sendToHost('revive_ping', { targetId: id, dt });
-          }
+          const other = NET.peers[id], sm = peerSmooth[id] || other;
+          if (id !== NET.myId && other.downed && Math.hypot(sm.x - p.x, sm.y - p.y) <= 65) NET.sendToHost('revive_ping', { targetId: id, dt });
         }
       }
-    } else {
-      p.vx = 0; p.vy = 0;
-    }
+    } else { p.vx = 0; p.vy = 0; }
 
     if (!NET.isActive() || NET.isHost) {
       spawnTimer -= dt;
@@ -669,12 +774,26 @@
 
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
+      if (b.homing) {
+        const near = getNearestEnemies(b.x, b.y, 420, 1)[0];
+        if (near) {
+          const desired = Math.atan2(near.y - b.y, near.x - b.x), curr = Math.atan2(b.vy, b.vx);
+          const nextAng = curr + Math.max(-7.5 * dt, Math.min(7.5 * dt, angleDiff(desired, curr)));
+          const spd = b.speed || Math.hypot(b.vx, b.vy);
+          b.vx = Math.cos(nextAng) * spd; b.vy = Math.sin(nextAng) * spd;
+        }
+      }
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      if (b.life <= 0) { state.bullets.splice(i, 1); continue; }
+      if (b.life <= 0) {
+        if (b.isMortar) explodeArea(b.x, b.y, b.aoe || 75, b.dmg, b.color);
+        state.bullets.splice(i, 1); continue;
+      }
       for (const e of state.enemies) {
         if (e.dead || b.hitSet.has(e)) continue;
-        if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 6) {
-          b.hitSet.add(e); dealDamage(e, b.dmg, b.color);
+        if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + (b.r || 6)) {
+          b.hitSet.add(e);
+          if (b.isMortar) { explodeArea(b.x, b.y, b.aoe || 75, b.dmg, b.color); state.bullets.splice(i, 1); break; }
+          dealDamage(e, b.dmg, b.color);
           if (--b.pierce <= 0) { state.bullets.splice(i, 1); break; }
         }
       }
@@ -684,8 +803,7 @@
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.dead) { state.enemies.splice(i, 1); continue; }
-      e.flash = Math.max(0, e.flash - dt);
-
+      e.flash = Math.max(0, e.flash - dt); e.thornsCd = Math.max(0, (e.thornsCd || 0) - dt);
       if (NET.isActive() && !NET.isHost && e.tx !== undefined) {
         const eBlend = 1 - Math.exp(-18 * dt);
         e.x += (e.tx - e.x) * eBlend; e.y += (e.ty - e.y) * eBlend;
@@ -703,9 +821,9 @@
           }
         } else { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; }
       }
-
       if (!p.downed && Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r) {
         damagePlayer(e.dmg);
+        if (s.thornsDmg > 0 && e.thornsCd <= 0 && !e.dead) { e.thornsCd = 0.45; dealDamage(e, s.thornsDmg, '#ffae00', false); }
         if (state.mode === 'over') return;
       }
     }
@@ -720,39 +838,30 @@
       }
     }
 
-    // Nhặt DATA + EXP mượt 60FPS trên cả Host lẫn Client
     for (let i = state.shards.length - 1; i >= 0; i--) {
       const sh = state.shards[i];
-      if ((!NET.isActive() || NET.isHost) && sh.ttl !== undefined && (sh.ttl -= dt) <= 0) {
-        state.shards.splice(i, 1); continue;
-      }
+      if ((!NET.isActive() || NET.isHost) && sh.ttl !== undefined && (sh.ttl -= dt) <= 0) { state.shards.splice(i, 1); continue; }
       const dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
       if (!p.downed && (sh.magnetized || dist < s.pickupRange)) {
         sh.magnetized = true;
         const pullSpd = Math.max(480, s.finalSpeed + 180);
-        sh.x += (dx / (dist || 1)) * pullSpd * dt;
-        sh.y += (dy / (dist || 1)) * pullSpd * dt;
+        sh.x += (dx / (dist || 1)) * pullSpd * dt; sh.y += (dy / (dist || 1)) * pullSpd * dt;
       }
       if (!p.downed && dist < p.r + 13) {
-        state.data += sh.val;
-        gainExp(sh.val);
+        state.data += sh.val; gainExp(sh.val);
         if (sh.sid) state.collectedSids.add(sh.sid);
         state.shards.splice(i, 1);
       }
     }
 
-    // Nhặt Rương 6 phẩm mượt 60FPS trên cả Host lẫn Client
     for (let i = state.chests.length - 1; i >= 0; i--) {
       const ch = state.chests[i];
-      if ((!NET.isActive() || NET.isHost) && ch.ttl !== undefined && (ch.ttl -= dt) <= 0) {
-        state.chests.splice(i, 1); continue;
-      }
+      if ((!NET.isActive() || NET.isHost) && ch.ttl !== undefined && (ch.ttl -= dt) <= 0) { state.chests.splice(i, 1); continue; }
       const dx = p.x - ch.x, dy = p.y - ch.y, dist = Math.hypot(dx, dy);
       if (!p.downed && (ch.magnetized || dist < s.pickupRange * 1.15)) {
         ch.magnetized = true;
         const pullSpd = Math.max(420, s.finalSpeed + 140);
-        ch.x += (dx / (dist || 1)) * pullSpd * dt;
-        ch.y += (dy / (dist || 1)) * pullSpd * dt;
+        ch.x += (dx / (dist || 1)) * pullSpd * dt; ch.y += (dy / (dist || 1)) * pullSpd * dt;
       }
       if (!p.downed && dist < p.r + 14) {
         const ct = TIERS[ch.tier];
@@ -761,13 +870,13 @@
         addFloatText(ch.x, ch.y - 16, `+RƯƠNG ${ct.name.toUpperCase()}`, ct.color);
         spawnParticles(ch.x, ch.y, ct.color, 14, 170);
         const hudC = document.getElementById('hudChests');
-        hudC.classList.remove('hidden');
-        hudC.textContent = `RƯƠNG: ${state.pendingChests.length}`;
+        hudC.classList.remove('hidden'); hudC.textContent = `RƯƠNG: ${state.pendingChests.length}`;
         state.chests.splice(i, 1);
       }
     }
 
     for (let i = state.beams.length - 1; i >= 0; i--) if ((state.beams[i].life -= dt) <= 0) state.beams.splice(i, 1);
+    for (let i = state.slashes.length - 1; i >= 0; i--) if ((state.slashes[i].life -= dt) <= 0) state.slashes.splice(i, 1);
     for (let i = state.rings.length - 1; i >= 0; i--) {
       const rg = state.rings[i]; rg.life -= dt;
       rg.r += (rg.maxR - rg.r) * Math.min(1, (1 - Math.max(0, rg.life / rg.maxLife)) * 0.45);
@@ -794,6 +903,17 @@
     document.getElementById('waveTimer').textContent = Math.max(0, Math.ceil(state.waveTime));
   }
 
+  function drawSawBlade(x, y, r, rot, color) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8, rad = i % 2 === 0 ? r : r * 0.62;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+
   function render() {
     ctx.fillStyle = '#05050a'; ctx.fillRect(0, 0, W, H);
     const p = state.player; if (!p.x) return;
@@ -817,29 +937,22 @@
 
     for (const ch of state.chests) {
       const col = TIERS[ch.tier].color;
-      ctx.strokeStyle = col; ctx.lineWidth = 2;
-      ctx.fillStyle = 'rgba(10, 14, 26, 0.9)';
-      ctx.fillRect(ch.x - 10, ch.y - 8, 20, 16);
-      ctx.strokeRect(ch.x - 10, ch.y - 8, 20, 16);
-      ctx.fillStyle = col;
-      ctx.fillRect(ch.x - 2, ch.y - 8, 4, 16);
-      ctx.fillRect(ch.x - 10, ch.y - 2, 20, 4);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(10, 14, 26, 0.9)';
+      ctx.fillRect(ch.x - 10, ch.y - 8, 20, 16); ctx.strokeRect(ch.x - 10, ch.y - 8, 20, 16);
+      ctx.fillStyle = col; ctx.fillRect(ch.x - 2, ch.y - 8, 4, 16); ctx.fillRect(ch.x - 10, ch.y - 2, 20, 4);
     }
 
     for (const e of state.enemies) {
-      ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.color;
-      ctx.beginPath();
+      ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.color; ctx.beginPath();
       if (e.type === 'tank') ctx.rect(e.x - e.r, e.y - e.r, e.r * 2, e.r * 2);
       else ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Vẽ đồng đội bằng tọa độ nội suy 60FPS (peerSmooth)
     if (NET.isActive()) {
       for (const id in NET.peers) {
         if (id === NET.myId) continue;
-        const pr = NET.peers[id];
-        const sm = peerSmooth[id] || pr;
+        const pr = NET.peers[id], sm = peerSmooth[id] || pr;
         ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
         if (pr.downed) {
           ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sm.x, sm.y, 48, 0, Math.PI * 2); ctx.stroke();
@@ -857,13 +970,26 @@
       const projCount = Math.max(1, 1 + (s.bonusProj || 0));
       for (let slot = 0; slot < 6; slot++) {
         const wObj = state.weapons[slot]; if (!wObj) continue;
-        const def = WEAPONS[wObj.id], color = TIERS[wObj.tier].color, range = def.range * s.finalRangeMult;
+        const def = WEAPONS[wObj.id], color = TIERS[wObj.tier].color;
+        const range = def.range * s.finalRangeMult, area = (def.area || 1) * s.finalAreaMult;
         if (wObj.id === 'orbital') {
           const slotRange = range + ((slot % 2) * 20 - 10), slotOffset = slot * 1.05;
           for (let k = 0; k < projCount; k++) {
             const ang = p.orbitAngle + slotOffset + (k * Math.PI * 2) / projCount;
             ctx.fillStyle = color; ctx.beginPath();
-            ctx.arc(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 9 * s.finalAreaMult, 0, Math.PI * 2); ctx.fill();
+            ctx.arc(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 9 * area, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (wObj.id === 'saw') {
+          const sawCount = 1 + projCount, slotRange = range * 0.85 + (slot % 2) * 16;
+          for (let k = 0; k < sawCount; k++) {
+            const ang = p.sawAngle + slot * 0.8 + (k * Math.PI * 2) / sawCount;
+            drawSawBlade(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 13 * area, -p.sawAngle * 3, color);
+          }
+        } else if (wObj.id === 'fusion_vortex') {
+          const vortexR = range * area, blades = 3 + projCount;
+          for (let k = 0; k < blades; k++) {
+            const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
+            drawSawBlade(p.x + Math.cos(ang) * (vortexR * 0.78), p.y + Math.sin(ang) * (vortexR * 0.78), 20 * area, p.sawAngle * 4, '#ff2a55');
           }
         } else if (wObj.id === 'fusion_gyro') {
           const beamCount = 2 + (s.bonusProj || 0);
@@ -874,9 +1000,16 @@
           }
         } else if (wObj.id === 'fusion_singularity') {
           ctx.strokeStyle = 'rgba(255, 42, 85, 0.25)'; ctx.lineWidth = 2; ctx.beginPath();
-          ctx.arc(p.x, p.y, range * s.finalAreaMult, 0, Math.PI * 2); ctx.stroke();
+          ctx.arc(p.x, p.y, range * area, 0, Math.PI * 2); ctx.stroke();
         }
       }
+    }
+
+    for (const sl of state.slashes) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, sl.life / sl.maxLife);
+      ctx.fillStyle = `${sl.color}33`; ctx.strokeStyle = sl.color; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke(); ctx.restore();
     }
 
     for (const rg of state.rings) {
@@ -884,16 +1017,33 @@
       ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalAlpha = 1;
+
     for (const bm of state.beams) {
       ctx.strokeStyle = bm.color; ctx.lineWidth = bm.width * (bm.life / 0.16);
       ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+      if (bm.isSpear) {
+        const ang = Math.atan2(bm.y2 - bm.y1, bm.x2 - bm.x1);
+        ctx.fillStyle = '#ffffff'; ctx.beginPath();
+        ctx.moveTo(bm.x2 + Math.cos(ang) * 14, bm.y2 + Math.sin(ang) * 14);
+        ctx.lineTo(bm.x2 + Math.cos(ang + 2.4) * 12, bm.y2 + Math.sin(ang + 2.4) * 12);
+        ctx.lineTo(bm.x2 + Math.cos(ang - 2.4) * 12, bm.y2 + Math.sin(ang - 2.4) * 12);
+        ctx.closePath(); ctx.fill();
+      }
     }
+
     for (const ac of state.arcs) {
       ctx.strokeStyle = ac.color; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ac.x1, ac.y1);
       ctx.lineTo((ac.x1 + ac.x2) / 2 + (Math.random() - 0.5) * 24, (ac.y1 + ac.y2) / 2 + (Math.random() - 0.5) * 24);
       ctx.lineTo(ac.x2, ac.y2); ctx.stroke();
     }
-    for (const b of state.bullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.fill(); }
+
+    for (const b of state.bullets) {
+      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r || 5, 0, Math.PI * 2); ctx.fill();
+      if (b.homing) {
+        ctx.strokeStyle = b.color; ctx.lineWidth = 2.5; ctx.beginPath();
+        ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.stroke();
+      }
+    }
     for (const eb of state.enemyBullets) { ctx.fillStyle = '#ffae00'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill(); }
 
     if (p.downed) {
@@ -928,8 +1078,7 @@
   document.getElementById('toggleStatsBtn').onclick = () => document.getElementById('statsDrawer').classList.toggle('hidden');
   document.getElementById('rerollBtn').onclick = () => {
     if (state.data < state.rerollCost) return;
-    state.data -= state.rerollCost;
-    state.rerollCost = Math.round(state.rerollCost * 1.4) + 3;
+    state.data -= state.rerollCost; state.rerollCost = Math.round(state.rerollCost * 1.4) + 3;
     for (let i = 0; i < 3; i++) {
       if (!state.shopOffers[i].locked || state.shopOffers[i].bought) state.shopOffers[i] = generateSingleOffer(state);
     }
