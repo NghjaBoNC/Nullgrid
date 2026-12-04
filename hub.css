@@ -95,3 +95,77 @@
 
 .start-actions { width: 100%; max-width: 420px; display: flex; gap: 8px; }
 .guide-list { display: flex; flex-direction: column; gap: 7px; font-size: 11px; color: #d6e2ff; line-height: 1.35; }
+
+/* EXP BAR & REWARD MODAL (LEVEL-UP + CHEST) */
+.exp-bar {
+  position: relative; width: 132px; height: 13px; margin-top: 3px;
+  background: rgba(8, 12, 24, 0.9); border: 1px solid rgba(0, 243, 255, 0.45);
+  border-radius: 4px; overflow: hidden;
+}
+#expFill { height: 100%; background: linear-gradient(90deg, #0088ff, #00f3ff); transition: width 0.15s; }
+#expText {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 8.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000;
+}
+.c-amber { color: var(--amber); border-color: rgba(255, 174, 0, 0.45); }
+
+.reward-box {
+  width: 100%; max-width: 430px;
+  background: linear-gradient(170deg, rgba(13, 19, 36, 0.98), rgba(7, 10, 20, 0.98));
+  border: 1.5px solid rgba(0, 243, 255, 0.45); border-radius: 10px;
+  padding: 14px; box-shadow: 0 12px 36px rgba(0,0,0,0.75);
+}
+.reward-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.reward-title { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: 0.8px; margin-bottom: 3px; }
+.reward-sub { font-size: 10.5px; color: #96add6; margin-bottom: 12px; }
+.reward-body { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+
+.buff-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: rgba(16, 23, 42, 0.95); border: 1.5px solid; border-radius: 8px;
+  cursor: pointer; transition: transform 0.1s;
+}
+.buff-card:active { transform: scale(0.98); }
+.buff-ico {
+  width: 34px; height: 34px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; flex-shrink: 0;
+}
+.buff-info { flex: 1; }
+.buff-tier { font-size: 8.5px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+.buff-name { font-size: 12.5px; font-weight: 900; color: #fff; }
+.buff-val { font-size: 11px; font-weight: 800; margin-top: 1px; }
+
+.chest-reveal {
+  text-align: center; padding: 14px 12px; border-radius: 9px;
+  background: rgba(16, 23, 42, 0.95); border: 2px solid;
+}
+.chest-badge {
+  display: inline-block; font-size: 9.5px; font-weight: 900; padding: 3px 10px;
+  border-radius: 99px; margin-bottom: 8px; letter-spacing: 0.8px;
+}
+.chest-mod-icon { font-size: 30px; margin: 4px 0; }
+.chest-mod-name { font-size: 15px; font-weight: 900; margin-bottom: 4px; }
+.chest-mod-desc { font-size: 11px; color: #c7d6f5; line-height: 1.35; margin-bottom: 6px; }
+.chest-mod-own { font-size: 10px; color: #8ea4cc; }
+
+.reward-actions { display: flex; gap: 8px; }
+.btn-take {
+  flex: 1.4; padding: 11px 8px; border-radius: 7px; border: 1.5px solid var(--lime);
+  background: rgba(57, 255, 20, 0.16); color: var(--lime); font-weight: 900; font-size: 12px;
+}
+.btn-recycle {
+  flex: 1; padding: 11px 8px; border-radius: 7px; border: 1.5px solid var(--amber);
+  background: rgba(255, 174, 0, 0.14); color: var(--amber); font-weight: 900; font-size: 11.5px;
+}
+
+/* SHOP LOCK HIGHLIGHT */
+.card.is-locked {
+  box-shadow: 0 0 14px rgba(255, 174, 0, 0.4), inset 0 0 10px rgba(255, 174, 0, 0.14);
+}
+.lock-btn {
+  padding: 2px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 900;
+  border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.45); color: #9db0d4;
+}
+.lock-btn.locked {
+  border-color: var(--amber); background: rgba(255, 174, 0, 0.22); color: var(--amber);
+}

@@ -1,7 +1,7 @@
 (() => {
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
-  let W = 0, H = 0, DPR = 1, nextEnemyUid = 1, nextShardId = 1;
+  let W = 0, H = 0, DPR = 1, nextEnemyUid = 1, nextShardId = 1, nextChestId = 1;
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -15,11 +15,30 @@
   const state = {
     mode: 'start', wave: 1, waveTime: CONFIG.BASE_WAVE_TIME, waveElapsed: 0,
     kills: 0, data: 0, rerollCost: 6, shake: 0, myReady: false,
-    weapons: Array(6).fill(null), ownedMods: {}, shopOffers: [],
+    level: 1, exp: 0, expNext: calcExpNext(1), pendingLevelUps: 0,
+    weapons: Array(6).fill(null), ownedMods: {}, buffStats: {}, shopOffers: [],
     stats: createBaseStats(), player: {},
-    enemies: [], bullets: [], enemyBullets: [], shards: [], collectedSids: new Set(),
+    enemies: [], bullets: [], enemyBullets: [],
+    shards: [], collectedSids: new Set(),
+    chests: [], collectedCids: new Set(), pendingChests: [],
     beams: [], rings: [], arcs: [], particles: [], floatTexts: []
   };
+
+  function gainExp(amount) {
+    state.exp += amount;
+    let leveled = false;
+    while (state.exp >= state.expNext) {
+      state.exp -= state.expNext;
+      state.level++;
+      state.pendingLevelUps++;
+      state.expNext = calcExpNext(state.level);
+      leveled = true;
+    }
+    if (leveled && state.player.x) {
+      addFloatText(state.player.x, state.player.y - 34, `LEVEL UP! LV.${state.level}`, '#00f3ff');
+      spawnParticles(state.player.x, state.player.y, '#00f3ff', 18, 200);
+    }
+  }
 
   function resetPlayer() {
     recalcStats(state);
@@ -99,7 +118,8 @@
   function startNewGame(fromNet = false) {
     if (NET.isActive() && !NET.isHost && !fromNet) return;
     state.wave = 1; state.kills = 0; state.data = 12;
-    state.ownedMods = {}; state.shopOffers = [];
+    state.level = 1; state.exp = 0; state.expNext = calcExpNext(1); state.pendingLevelUps = 0;
+    state.ownedMods = {}; state.buffStats = {}; state.shopOffers = [];
     state.weapons = Array(6).fill(null);
     state.weapons[0] = { id: selectedStarter, tier: 0, timer: 0 };
     resetPlayer();
@@ -120,6 +140,7 @@
     state.waveElapsed = 0;
     state.enemies = []; state.bullets = []; state.enemyBullets = [];
     state.shards = []; state.collectedSids = new Set();
+    state.chests = []; state.collectedCids = new Set(); state.pendingChests = [];
     state.beams = []; state.rings = []; state.arcs = []; state.particles = []; state.floatTexts = [];
 
     p.x = CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 90;
@@ -129,18 +150,17 @@
     p.hp = Math.min(p.maxHp, Math.max(Math.round(p.maxHp * 0.5), p.hp + Math.round(p.maxHp * 0.12)));
     p.dashCharges = p.maxDash; p.dashActive = 0; p.invuln = 0.9;
 
-    // Reset trạng thái gục của toàn bộ đồng đội khi bước sang wave mới
     for (const id in NET.peers) {
-      NET.peers[id].downed = false;
-      NET.peers[id].reviveProg = 0;
-      NET.peers[id].ready = false;
-      NET.peers[id].justRevived = false;
+      NET.peers[id].downed = false; NET.peers[id].reviveProg = 0;
+      NET.peers[id].ready = false; NET.peers[id].justRevived = false;
     }
 
     state.weapons.forEach((w, idx) => { if (w) w.timer = 0.08 + idx * 0.14 + Math.random() * 0.18; });
     document.getElementById('nextWaveBtn').disabled = false;
+    document.getElementById('hudChests').classList.add('hidden');
     updateDashUI();
     document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('rewardModal').classList.add('hidden');
     document.getElementById('shopScreen').classList.add('hidden');
     document.getElementById('gameOverScreen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
@@ -151,8 +171,9 @@
     state.mode = 'over';
     document.getElementById('hud').classList.add('hidden');
     dashBtn.classList.add('hidden');
+    document.getElementById('rewardModal').classList.add('hidden');
     document.getElementById('gameOverScreen').classList.remove('hidden');
-    document.getElementById('overStats').textContent = `WAVE: ${state.wave} | KILLS: ${state.kills}`;
+    document.getElementById('overStats').textContent = `WAVE: ${state.wave} | LV.${state.level} | KILLS: ${state.kills}`;
   }
 
   function jitterCd(cd) { return cd * (0.84 + Math.random() * 0.32); }
@@ -176,13 +197,20 @@
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
-  function spawnDataShard(x, y, baseVal) {
+  function spawnLootOnDeath(e) {
     if (NET.isActive() && !NET.isHost) return;
-    const exactDrop = baseVal * state.stats.finalDataMult;
+    const exactDrop = e.val * state.stats.finalDataMult;
     const dropVal = Math.floor(exactDrop) + (Math.random() < (exactDrop % 1) ? 1 : 0);
-    if (dropVal <= 0) return;
-    if (state.shards.length >= 120) state.shards.shift();
-    state.shards.push({ sid: nextShardId++, x: Math.round(x), y: Math.round(y), val: dropVal, ttl: 28 });
+    if (dropVal > 0) {
+      if (state.shards.length >= 120) state.shards.shift();
+      state.shards.push({ sid: nextShardId++, x: Math.round(e.x), y: Math.round(e.y), val: dropVal, ttl: 28 });
+    }
+    // Tỉ lệ rơi rương 6 phẩm thấp (5% quái thường, 9% Tank/Shooter)
+    const chestChance = (e.type === 'tank' || e.type === 'shooter') ? 0.09 : 0.05;
+    if (Math.random() < chestChance && state.chests.length < 18) {
+      const tier = rollSixTier(state.wave);
+      state.chests.push({ cid: nextChestId++, x: Math.round(e.x + 8), y: Math.round(e.y - 8), tier, ttl: 45 });
+    }
   }
 
   function dealDamage(e, rawDmg, color = '#fff', allowCrit = true) {
@@ -201,7 +229,7 @@
     if (e.hp <= 0 && !e.dead) {
       e.dead = true; state.kills++;
       spawnParticles(e.x, e.y, e.color, 9, 150);
-      spawnDataShard(e.x, e.y, e.val);
+      spawnLootOnDeath(e);
       if (s.lifestealChance > 0 && Math.random() < s.lifestealChance) {
         const p = state.player;
         if (p.hp < p.maxHp) { p.hp = Math.min(p.maxHp, p.hp + 3); addFloatText(p.x, p.y - 22, '+3 HP', '#39ff14'); }
@@ -440,7 +468,7 @@
   }
 
   NET.on('start_game', data => { state.wave = data.wave || 1; startNewGame(true); });
-  NET.on('open_shop', data => { if (state.mode === 'play') { state.wave = data.wave; openShopUI(state); } });
+  NET.on('open_shop', data => { if (state.mode === 'play') { state.wave = data.wave; beginPostWaveFlow(state); } });
   NET.on('next_wave', data => { if (state.mode !== 'play' || state.wave !== data.wave) { state.wave = data.wave; startWave(); } });
   NET.on('team_over', () => triggerTeamGameOver());
 
@@ -458,7 +486,7 @@
     const e = state.enemies.find(item => item.uid === data.uid);
     if (e && !e.dead) {
       e.hp -= data.dmg; e.flash = 0.07;
-      if (e.hp <= 0) { e.dead = true; state.kills++; spawnDataShard(e.x, e.y, e.val); }
+      if (e.hp <= 0) { e.dead = true; state.kills++; spawnLootOnDeath(e); }
     }
   });
 
@@ -479,9 +507,8 @@
 
   NET.on('world_snap', snap => {
     if (NET.isHost) return;
-    // Đồng bộ cưỡng bức trạng thái Shop / Wave để đồng đội không bao giờ bị kẹt khi chuyển đợt
-    if (snap.mode === 'shop' && state.mode === 'play') { state.wave = snap.wave; openShopUI(state); }
-    else if (snap.mode === 'play' && (state.mode === 'shop' || state.wave !== snap.wave)) { state.wave = snap.wave; startWave(); }
+    if (snap.mode === 'shop' && state.mode === 'play') { state.wave = snap.wave; beginPostWaveFlow(state); }
+    else if (snap.mode === 'play' && (state.mode === 'shop' || state.mode === 'reward' || state.wave !== snap.wave)) { state.wave = snap.wave; startWave(); }
     else if (snap.mode === 'over' && state.mode !== 'over') { triggerTeamGameOver(); }
 
     state.waveTime = snap.waveTime;
@@ -501,8 +528,8 @@
       return loc ? Object.assign(loc, { tx: se.x, ty: se.y, hp: se.hp, dead: se.dead }) : Object.assign({}, se, { tx: se.x, ty: se.y, flash: 0 });
     });
     state.enemyBullets = snap.enemyBullets || [];
-    // Đồng bộ mảnh DATA chung: cả 2 máy đều thấy và đều nhặt được
     state.shards = (snap.shards || []).filter(sh => !state.collectedSids.has(sh.sid));
+    state.chests = (snap.chests || []).filter(ch => !state.collectedCids.has(ch.cid));
   });
 
   function update(dt) {
@@ -516,7 +543,8 @@
             mode: state.mode, wave: state.wave, peers: NET.peers, waveTime: state.waveTime,
             enemies: state.enemies.map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), r: e.r, hp: e.hp, color: e.color, val: e.val, dead: !!e.dead })),
             enemyBullets: state.enemyBullets,
-            shards: state.shards
+            shards: state.shards,
+            chests: state.chests
           });
           checkTeamConditions();
         } else {
@@ -532,7 +560,7 @@
       if (state.waveTime <= 0) {
         for (const id in NET.peers) NET.peers[id].downed = false;
         if (NET.isActive() && NET.isHost) NET.broadcast('open_shop', { wave: state.wave });
-        openShopUI(state);
+        beginPostWaveFlow(state);
         return;
       }
     }
@@ -638,6 +666,7 @@
       }
     }
 
+    // Nhặt DATA -> nhận cả DATA lẫn EXP
     for (let i = state.shards.length - 1; i >= 0; i--) {
       const sh = state.shards[i];
       if ((!NET.isActive() || NET.isHost) && sh.ttl !== undefined && (sh.ttl -= dt) <= 0) {
@@ -647,8 +676,30 @@
       if (!p.downed && dist < s.pickupRange) { sh.x += (dx / (dist || 1)) * 460 * dt; sh.y += (dy / (dist || 1)) * 460 * dt; }
       if (!p.downed && dist < p.r + 12) {
         state.data += sh.val;
+        gainExp(sh.val);
         if (sh.sid) state.collectedSids.add(sh.sid);
         state.shards.splice(i, 1);
+      }
+    }
+
+    // Nhặt Rương 6 phẩm -> lưu chờ mở sau khi kết thúc wave
+    for (let i = state.chests.length - 1; i >= 0; i--) {
+      const ch = state.chests[i];
+      if ((!NET.isActive() || NET.isHost) && ch.ttl !== undefined && (ch.ttl -= dt) <= 0) {
+        state.chests.splice(i, 1); continue;
+      }
+      const dx = p.x - ch.x, dy = p.y - ch.y, dist = Math.hypot(dx, dy);
+      if (!p.downed && dist < s.pickupRange * 1.15) { ch.x += (dx / (dist || 1)) * 380 * dt; ch.y += (dy / (dist || 1)) * 380 * dt; }
+      if (!p.downed && dist < p.r + 14) {
+        const ct = TIERS[ch.tier];
+        state.pendingChests.push({ tier: ch.tier });
+        if (ch.cid) state.collectedCids.add(ch.cid);
+        addFloatText(ch.x, ch.y - 16, `+RƯƠNG ${ct.name.toUpperCase()}`, ct.color);
+        spawnParticles(ch.x, ch.y, ct.color, 14, 170);
+        const hudC = document.getElementById('hudChests');
+        hudC.classList.remove('hidden');
+        hudC.textContent = `RƯƠNG: ${state.pendingChests.length}`;
+        state.chests.splice(i, 1);
       }
     }
 
@@ -670,6 +721,8 @@
 
     document.getElementById('hpFill').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
     document.getElementById('hpText').textContent = p.downed ? 'ĐANG GỤC' : `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    document.getElementById('expFill').style.width = `${Math.min(100, (state.exp / state.expNext) * 100)}%`;
+    document.getElementById('expText').textContent = `LV.${state.level} • ${state.exp}/${state.expNext} EXP`;
     document.getElementById('hudData').textContent = state.data;
     document.getElementById('hudKills').textContent = state.kills;
     document.getElementById('hudSlots').textContent = `LÕI: ${state.weapons.filter(Boolean).length}/6`;
@@ -696,6 +749,18 @@
     ctx.fillStyle = '#39ff14';
     for (const sh of state.shards) {
       ctx.beginPath(); ctx.moveTo(sh.x, sh.y - 6); ctx.lineTo(sh.x + 5, sh.y); ctx.lineTo(sh.x, sh.y + 6); ctx.lineTo(sh.x - 5, sh.y); ctx.closePath(); ctx.fill();
+    }
+
+    // Vẽ Rương 6 phẩm trên bản đồ
+    for (const ch of state.chests) {
+      const col = TIERS[ch.tier].color;
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.fillStyle = 'rgba(10, 14, 26, 0.9)';
+      ctx.fillRect(ch.x - 10, ch.y - 8, 20, 16);
+      ctx.strokeRect(ch.x - 10, ch.y - 8, 20, 16);
+      ctx.fillStyle = col;
+      ctx.fillRect(ch.x - 2, ch.y - 8, 4, 16);
+      ctx.fillRect(ch.x - 10, ch.y - 2, 20, 4);
     }
 
     for (const e of state.enemies) {

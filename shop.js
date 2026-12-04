@@ -81,8 +81,9 @@ function openShopUI(state) {
   state.rerollCost = 6 + state.wave * 3;
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('dashBtn').classList.add('hidden');
+  document.getElementById('rewardModal').classList.add('hidden');
   document.getElementById('shopScreen').classList.remove('hidden');
-  document.getElementById('shopTitle').textContent = `WAVE ${state.wave} HOÀN TẤT`;
+  document.getElementById('shopTitle').textContent = `WAVE ${state.wave} • SHOP`;
   document.getElementById('nextWaveBtn').textContent = NET.isActive() ? `SẴN SÀNG WAVE ${state.wave + 1} ▶` : `VÀO WAVE ${state.wave + 1} ▶`;
 
   state.shopOffers = [0, 1, 2].map(i => {
@@ -105,14 +106,14 @@ function renderShopAll(state) {
 function renderStatsDrawer(state) {
   const s = state.stats, rotSec = ((Math.PI * 2) / s.finalRotSpeed).toFixed(1);
   document.getElementById('statsDrawer').innerHTML = `
-    <div class="stat-item"><span>Máu / Giáp:</span><b>${s.finalMaxHp} / ${s.armor}</b></div>
-    <div class="stat-item"><span>Hồi / Hút máu:</span><b>+${s.regen}/s / ${Math.round(s.lifestealChance * 100)}%</b></div>
+    <div class="stat-item"><span>Cấp độ / Máu:</span><b>LV.${state.level} / ${s.finalMaxHp} HP</b></div>
+    <div class="stat-item"><span>Giáp / Hồi / Hút:</span><b>${s.armor} / +${s.regen}/s / ${Math.round(s.lifestealChance * 100)}%</b></div>
     <div class="stat-item"><span>Sát thương:</span><b>${Math.round(s.finalDmgMult * 100)}%</b></div>
     <div class="stat-item"><span>Tốc đánh (Max 220%):</span><b>${Math.round(s.finalAtkSpeedMult * 100)}%</b></div>
     <div class="stat-item"><span>Tốc chạy (Max 380):</span><b>${s.finalSpeed}</b></div>
     <div class="stat-item"><span>Vòng quay (Min 3.0s):</span><b>${rotSec}s/vòng</b></div>
     <div class="stat-item"><span>Chí mạng (Max 65%):</span><b>${Math.round(s.finalCritChance * 100)}% (x${s.critDmg.toFixed(1)})</b></div>
-    <div class="stat-item"><span>DATA / Quái:</span><b>${Math.round(s.finalDataMult * 100)}% / ${Math.round(s.finalEnemyCountMult * 100)}%</b></div>
+    <div class="stat-item"><span>DATA & EXP / Quái:</span><b>${Math.round(s.finalDataMult * 100)}% / ${Math.round(s.finalEnemyCountMult * 100)}%</b></div>
   `;
 }
 
@@ -152,7 +153,7 @@ function updateSlotActionBar(state) {
 
   const fusionCount = state.weapons.filter(w => w && WEAPONS[w.id].isFusion).length;
   if (selectedWeaponSlot === null || !state.weapons[selectedWeaponSlot]) {
-    infoEl.textContent = `Fusion đang dùng: ${fusionCount}/2 (Tối đa 1 loại/trận). Chạm chip để ghép hoặc bán.`;
+    infoEl.textContent = `Fusion: ${fusionCount}/2 • Bấm 🔒 trên thẻ để giữ đồ sang wave sau.`;
     return;
   }
 
@@ -207,20 +208,26 @@ function renderShopCards(state) {
     const t = TIERS[off.tier];
     const isModMax = off.kind === 'module' && (state.ownedMods[off.id] || 0) >= def.maxCount;
     const iconHTML = off.kind === 'weapon' ? getWeaponSVG(off.id, t.color, 24) : def.icon;
+    const isLocked = off.locked && !off.bought && !isModMax;
     const card = document.createElement('div');
-    card.className = 'card' + ((off.bought || isModMax) ? ' bought' : '');
-    card.style.borderColor = t.color;
+    card.className = 'card' + ((off.bought || isModMax) ? ' bought' : '') + (isLocked ? ' is-locked' : '');
+    card.style.borderColor = isLocked ? '#ffae00' : t.color;
     card.innerHTML = `
       <div class="card-top-row">
         <span class="card-tag" style="background:${t.color}22;color:${t.color}">${off.kind === 'weapon' ? 'CHIP' : `MOD ${state.ownedMods[off.id] || 0}/${def.maxCount}`}</span>
-        <button class="lock-btn ${off.locked ? 'locked' : ''}">${off.locked ? '🔒' : '🔓'}</button>
+        <button class="lock-btn ${isLocked ? 'locked' : ''}">${isLocked ? '🔒 GIỮ' : '🔓 KHÓA'}</button>
       </div>
       <div class="card-icon">${iconHTML}</div>
       <div class="card-name" style="color:${t.color}">${def.name}</div>
       <div class="card-desc">${def.desc}</div>
       <div class="card-buy">${isModMax ? 'ĐÃ TỐI ĐA' : off.bought ? 'ĐÃ MUA' : off.cost + ' DATA'}</div>
     `;
-    card.querySelector('.lock-btn').onclick = e => { e.stopPropagation(); off.locked = !off.locked; renderShopCards(state); };
+    card.querySelector('.lock-btn').onclick = e => {
+      e.stopPropagation();
+      if (off.bought || isModMax) return;
+      off.locked = !off.locked;
+      renderShopCards(state);
+    };
     card.onclick = () => {
       if (off.bought || isModMax || state.data < off.cost) return;
       if (off.kind === 'weapon') {
