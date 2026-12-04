@@ -325,3 +325,32 @@
   background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); color: #e2ecff;
 }
 .dev-btn:active { transform: scale(0.96); }
+
+/* FIX INTERMITTENT MOBILE SCROLLING v1.04 */
+html, body {
+  height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+#gameCanvas {
+  touch-action: none;
+}
+#startScreen, #shopScreen, .overlay {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y !important;
+  overscroll-behavior: contain;
+}
+.dev-box, .lobby-box, .wi-box {
+  max-height: 86dvh !important;
+  min-height: 0 !important;
+}
+.dev-body, .cdx-list, .shop-scroll {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y !important;
+}
+.dev-body button, #shopScreen button, #startScreen button {
+  touch-action: manipulation;
+}
