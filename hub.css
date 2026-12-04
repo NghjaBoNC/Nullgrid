@@ -233,7 +233,7 @@
 }
 
 /* FIX SCROLL SOLO + MULTI + SHOP + CODEX v0.94 */
-#startScreen.start-hub {
+#startScreen.start-hub:not(.hidden) {
   display: flex !important;
   flex-direction: column !important;
   justify-content: flex-start !important;
