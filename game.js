@@ -1,7 +1,7 @@
 (() => {
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
-  let W = 0, H = 0, DPR = 1, nextEnemyUid = 1;
+  let W = 0, H = 0, DPR = 1, nextEnemyUid = 1, nextShardId = 1;
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -17,7 +17,7 @@
     kills: 0, data: 0, rerollCost: 6, shake: 0, myReady: false,
     weapons: Array(6).fill(null), ownedMods: {}, shopOffers: [],
     stats: createBaseStats(), player: {},
-    enemies: [], bullets: [], enemyBullets: [], shards: [],
+    enemies: [], bullets: [], enemyBullets: [], shards: [], collectedSids: new Set(),
     beams: [], rings: [], arcs: [], particles: [], floatTexts: []
   };
 
@@ -118,7 +118,8 @@
     state.mode = 'play'; state.myReady = false;
     state.waveTime = Math.min(CONFIG.MAX_WAVE_TIME, CONFIG.BASE_WAVE_TIME + (state.wave - 1) * 2);
     state.waveElapsed = 0;
-    state.enemies = []; state.bullets = []; state.enemyBullets = []; state.shards = [];
+    state.enemies = []; state.bullets = []; state.enemyBullets = [];
+    state.shards = []; state.collectedSids = new Set();
     state.beams = []; state.rings = []; state.arcs = []; state.particles = []; state.floatTexts = [];
 
     p.x = CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 90;
@@ -128,10 +129,16 @@
     p.hp = Math.min(p.maxHp, Math.max(Math.round(p.maxHp * 0.5), p.hp + Math.round(p.maxHp * 0.12)));
     p.dashCharges = p.maxDash; p.dashActive = 0; p.invuln = 0.9;
 
-    state.weapons.forEach((w, idx) => { if (w) w.timer = 0.08 + idx * 0.14 + Math.random() * 0.18; });
+    // Reset trạng thái gục của toàn bộ đồng đội khi bước sang wave mới
+    for (const id in NET.peers) {
+      NET.peers[id].downed = false;
+      NET.peers[id].reviveProg = 0;
+      NET.peers[id].ready = false;
+      NET.peers[id].justRevived = false;
+    }
 
-    const nextBtn = document.getElementById('nextWaveBtn');
-    nextBtn.disabled = false;
+    state.weapons.forEach((w, idx) => { if (w) w.timer = 0.08 + idx * 0.14 + Math.random() * 0.18; });
+    document.getElementById('nextWaveBtn').disabled = false;
     updateDashUI();
     document.getElementById('startScreen').classList.add('hidden');
     document.getElementById('shopScreen').classList.add('hidden');
@@ -170,11 +177,12 @@
   }
 
   function spawnDataShard(x, y, baseVal) {
+    if (NET.isActive() && !NET.isHost) return;
     const exactDrop = baseVal * state.stats.finalDataMult;
     const dropVal = Math.floor(exactDrop) + (Math.random() < (exactDrop % 1) ? 1 : 0);
     if (dropVal <= 0) return;
-    if (state.shards.length >= CONFIG.MAX_SHARDS) state.shards[0].val += dropVal;
-    else state.shards.push({ x, y, val: dropVal });
+    if (state.shards.length >= 120) state.shards.shift();
+    state.shards.push({ sid: nextShardId++, x: Math.round(x), y: Math.round(y), val: dropVal, ttl: 28 });
   }
 
   function dealDamage(e, rawDmg, color = '#fff', allowCrit = true) {
@@ -284,8 +292,7 @@
         const baseAng = jitterAngle(Math.atan2(target.y - p.y, target.x - p.x), 0.1);
         const pierce = wObj.tier >= 3 ? 2 : 1;
         for (let k = 0; k < projCount; k++) {
-          const a = baseAng + (k - (projCount - 1) / 2) * 0.12;
-          const spd = 630 + (Math.random() - 0.5) * 60;
+          const a = baseAng + (k - (projCount - 1) / 2) * 0.12, spd = 630 + (Math.random() - 0.5) * 60;
           state.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, color, life: range / 620 + 0.1, pierce, hitSet: new Set() });
         }
       } else if (wObj.id === 'arc' && wObj.timer <= 0) {
@@ -355,8 +362,7 @@
 
   let spawnTimer = 0;
   function spawnEnemy() {
-    const p = state.player, s = state.stats;
-    const teamSize = Math.max(1, Object.keys(NET.peers).length);
+    const p = state.player, s = state.stats, teamSize = Math.max(1, Object.keys(NET.peers).length);
     let x = p.x, y = p.y;
     for (let a = 0; a < 5; a++) {
       const ang = Math.random() * Math.PI * 2;
@@ -427,27 +433,22 @@
       triggerTeamGameOver();
     } else if (state.mode === 'shop' && list.length > 0 && list.every(pr => pr.ready)) {
       state.wave++;
-      list.forEach(pr => { pr.ready = false; });
+      list.forEach(pr => { pr.ready = false; pr.downed = false; });
       NET.broadcast('next_wave', { wave: state.wave });
       startWave();
     }
   }
 
-  // Gắn sự kiện mạng P2P
   NET.on('start_game', data => { state.wave = data.wave || 1; startNewGame(true); });
   NET.on('open_shop', data => { if (state.mode === 'play') { state.wave = data.wave; openShopUI(state); } });
-  NET.on('next_wave', data => { state.wave = data.wave; startWave(); });
+  NET.on('next_wave', data => { if (state.mode !== 'play' || state.wave !== data.wave) { state.wave = data.wave; startWave(); } });
   NET.on('team_over', () => triggerTeamGameOver());
 
   NET.on('peer_state', (data, fromId) => {
     if (!NET.isHost || !NET.peers[fromId]) return;
     const target = NET.peers[fromId];
-    // Nếu Host đã cứu đồng đội này thì giữ trạng thái sống cho tới khi Client đồng bộ xong
-    if (target.justRevived && data.downed) {
-      data.downed = false; data.hp = Math.round(target.maxHp * 0.5);
-    } else {
-      target.justRevived = false;
-    }
+    if (target.justRevived && data.downed) { data.downed = false; data.hp = Math.round(target.maxHp * 0.5); }
+    else target.justRevived = false;
     Object.assign(target, data);
     checkTeamConditions();
   });
@@ -457,7 +458,7 @@
     const e = state.enemies.find(item => item.uid === data.uid);
     if (e && !e.dead) {
       e.hp -= data.dmg; e.flash = 0.07;
-      if (e.hp <= 0) { e.dead = true; state.kills++; }
+      if (e.hp <= 0) { e.dead = true; state.kills++; spawnDataShard(e.x, e.y, e.val); }
     }
   });
 
@@ -478,6 +479,11 @@
 
   NET.on('world_snap', snap => {
     if (NET.isHost) return;
+    // Đồng bộ cưỡng bức trạng thái Shop / Wave để đồng đội không bao giờ bị kẹt khi chuyển đợt
+    if (snap.mode === 'shop' && state.mode === 'play') { state.wave = snap.wave; openShopUI(state); }
+    else if (snap.mode === 'play' && (state.mode === 'shop' || state.wave !== snap.wave)) { state.wave = snap.wave; startWave(); }
+    else if (snap.mode === 'over' && state.mode !== 'over') { triggerTeamGameOver(); }
+
     state.waveTime = snap.waveTime;
     const myOld = NET.peers[NET.myId];
     NET.peers = snap.peers;
@@ -492,14 +498,14 @@
     const localMap = new Map(state.enemies.map(e => [e.uid, e]));
     state.enemies = snap.enemies.map(se => {
       const loc = localMap.get(se.uid);
-      if (se.dead && loc && !loc.dead) spawnDataShard(se.x, se.y, se.val);
       return loc ? Object.assign(loc, { tx: se.x, ty: se.y, hp: se.hp, dead: se.dead }) : Object.assign({}, se, { tx: se.x, ty: se.y, flash: 0 });
     });
     state.enemyBullets = snap.enemyBullets || [];
+    // Đồng bộ mảnh DATA chung: cả 2 máy đều thấy và đều nhặt được
+    state.shards = (snap.shards || []).filter(sh => !state.collectedSids.has(sh.sid));
   });
 
   function update(dt) {
-    // Đồng bộ mạng định kỳ kể cả khi đang ở Shop
     if (NET.isActive()) {
       NET.syncAccum += dt;
       if (NET.syncAccum >= 0.065) {
@@ -507,9 +513,10 @@
         syncMyPeerObj();
         if (NET.isHost) {
           NET.broadcast('world_snap', {
-            peers: NET.peers, waveTime: state.waveTime,
+            mode: state.mode, wave: state.wave, peers: NET.peers, waveTime: state.waveTime,
             enemies: state.enemies.map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), r: e.r, hp: e.hp, color: e.color, val: e.val, dead: !!e.dead })),
-            enemyBullets: state.enemyBullets
+            enemyBullets: state.enemyBullets,
+            shards: state.shards
           });
           checkTeamConditions();
         } else {
@@ -523,6 +530,7 @@
     if (!NET.isActive() || NET.isHost) {
       state.waveTime -= dt; state.waveElapsed += dt;
       if (state.waveTime <= 0) {
+        for (const id in NET.peers) NET.peers[id].downed = false;
         if (NET.isActive() && NET.isHost) NET.broadcast('open_shop', { wave: state.wave });
         openShopUI(state);
         return;
@@ -556,7 +564,6 @@
       p.x = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.x));
       p.y = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.y));
 
-      // Cứu đồng đội bị gục trong bán kính 65px
       if (NET.isActive()) {
         for (const id in NET.peers) {
           const other = NET.peers[id];
@@ -632,9 +639,17 @@
     }
 
     for (let i = state.shards.length - 1; i >= 0; i--) {
-      const sh = state.shards[i], dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
+      const sh = state.shards[i];
+      if ((!NET.isActive() || NET.isHost) && sh.ttl !== undefined && (sh.ttl -= dt) <= 0) {
+        state.shards.splice(i, 1); continue;
+      }
+      const dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
       if (!p.downed && dist < s.pickupRange) { sh.x += (dx / (dist || 1)) * 460 * dt; sh.y += (dy / (dist || 1)) * 460 * dt; }
-      if (!p.downed && dist < p.r + 10) { state.data += sh.val; state.shards.splice(i, 1); }
+      if (!p.downed && dist < p.r + 12) {
+        state.data += sh.val;
+        if (sh.sid) state.collectedSids.add(sh.sid);
+        state.shards.splice(i, 1);
+      }
     }
 
     for (let i = state.beams.length - 1; i >= 0; i--) if ((state.beams[i].life -= dt) <= 0) state.beams.splice(i, 1);
@@ -691,7 +706,6 @@
       ctx.fill();
     }
 
-    // Vẽ đồng đội & vòng cứu thương (Revive)
     if (NET.isActive()) {
       for (const id in NET.peers) {
         if (id === NET.myId) continue;
