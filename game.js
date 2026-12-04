@@ -166,7 +166,7 @@
     document.getElementById('nextWaveBtn').disabled = false;
     document.getElementById('hudChests').classList.add('hidden');
     updateDashUI();
-    document.getElementById('startScreen').classList.add('hidden');
+    const ss=document.getElementById('startScreen');ss.classList.add('hidden');ss.style.display='none';
     document.getElementById('rewardModal').classList.add('hidden');
     document.getElementById('shopScreen').classList.add('hidden');
     document.getElementById('gameOverScreen').classList.add('hidden');

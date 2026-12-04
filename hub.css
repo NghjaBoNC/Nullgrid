@@ -261,3 +261,48 @@
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch !important;
 }
+
+/* FIX HOST OVERLAY + MINI WEAPON GRID + INFO MODAL v0.96 */
+#startScreen.hidden, .overlay.hidden { display: none !important; }
+#starterDetailBox { display: none !important; }
+.starter-grid {
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 5px !important;
+  margin-bottom: 10px !important;
+}
+.w-mini-tile {
+  display: flex; flex-direction: column; justify-content: space-between;
+  background: rgba(13, 19, 36, 0.96);
+  border: 1.5px solid rgba(255,255,255,0.16);
+  border-radius: 7px; padding: 5px 4px 4px;
+  text-align: left; min-width: 0;
+}
+.w-mini-tile.active {
+  background: linear-gradient(160deg, rgba(0, 243, 255, 0.2), rgba(10, 15, 30, 0.98));
+  transform: translateY(-1px);
+}
+.wmt-top { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin-bottom: 3px; }
+.wmt-type { font-size: 7px; font-weight: 900; padding: 1px 3px; border-radius: 3px; letter-spacing: 0.3px; }
+.wmt-name {
+  font-size: 9px; font-weight: 900; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+.wmt-bars { display: flex; gap: 3px; }
+.wmt-bar { flex: 1; height: 2.5px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
+.wmt-bar > i { display: block; height: 100%; }
+
+#weaponInfoModal { z-index: 60; }
+.wi-box {
+  width: 100%; max-width: 390px;
+  background: linear-gradient(170deg, rgba(14, 21, 40, 0.99), rgba(7, 10, 20, 0.99));
+  border: 1.5px solid var(--cyan); border-radius: 10px; padding: 14px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.85); text-align: left;
+}
+.wi-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.wi-ico { width: 42px; height: 42px; border-radius: 8px; border: 1px solid; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wi-desc { font-size: 11px; color: #c7d6f5; line-height: 1.38; margin-bottom: 10px; }
+.wi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+.wi-stat { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 6px 8px; font-size: 10px; color: #8ea4cc; display: flex; justify-content: space-between; }
+.wi-stat b { color: #fff; }
+.wi-actions { display: flex; gap: 8px; margin-top: 10px; }

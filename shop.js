@@ -264,3 +264,78 @@ function renderShopCards(state) {
     wrap.appendChild(card);
   });
 }
+
+function openWeaponInfo(id) {
+  let modal = document.getElementById('weaponInfoModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'weaponInfoModal';
+    modal.className = 'overlay hidden';
+    document.body.appendChild(modal);
+  }
+  const w = WEAPONS[id], meta = STARTER_META[id];
+  const accent = w.isMelee ? '#ffae00' : '#00f3ff';
+  const isPicked = selectedStarter === id;
+  modal.innerHTML = `
+    <div class="wi-box" style="border-color:${accent}">
+      <div class="wi-head">
+        <div class="wi-ico" style="border-color:${accent}66;background:${accent}18">${getWeaponSVG(id, accent, 24)}</div>
+        <div>
+          <div style="font-size:14px;font-weight:900;color:#fff;">${w.name}</div>
+          <div class="sc-tag ${w.isMelee ? 'melee' : 'ranged'}">${meta.tag}</div>
+        </div>
+      </div>
+      <div class="wi-desc">${w.desc}</div>
+      <div class="wi-grid">
+        <div class="wi-stat"><span>Sát thương:</span><b>${w.dmg}</b></div>
+        <div class="wi-stat"><span>Hồi chiêu:</span><b>${w.cd}s</b></div>
+        <div class="wi-stat"><span>Tầm đánh:</span><b>${w.range}</b></div>
+        <div class="wi-stat"><span>Giá shop:</span><b>${w.baseCost} DATA</b></div>
+      </div>
+      <div class="sc-bars">
+        <div class="sc-bar-wrap">SÁT THƯƠNG<div class="sc-bar"><i style="width:${meta.dmg}%;background:${accent}"></i></div></div>
+        <div class="sc-bar-wrap">TỐC ĐỘ<div class="sc-bar"><i style="width:${meta.spd}%;background:#39ff14"></i></div></div>
+      </div>
+      <div class="wi-actions">
+        <button id="wiCloseBtn" class="cyber-btn cyan" style="flex:1;padding:10px;">ĐÓNG</button>
+        <button id="wiPickBtn" class="btn-main" style="flex:2;padding:10px;font-size:11.5px;">${isPicked ? 'ĐANG CHỌN ✓' : 'CHỌN VŨ KHÍ NÀY'}</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove('hidden');
+  document.getElementById('wiCloseBtn').onclick = () => modal.classList.add('hidden');
+  document.getElementById('wiPickBtn').onclick = () => {
+    selectedStarter = id;
+    modal.classList.add('hidden');
+    initStarterPicker();
+  };
+}
+
+initStarterPicker = function() {
+  const wrap = document.getElementById('starterList');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  BASE_WEAPON_IDS.forEach(id => {
+    const w = WEAPONS[id], meta = STARTER_META[id];
+    const accent = w.isMelee ? '#ffae00' : '#00f3ff';
+    const active = selectedStarter === id;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'w-mini-tile' + (active ? ' active' : '');
+    tile.style.borderColor = active ? accent : `${accent}44`;
+    if (active) tile.style.boxShadow = `0 0 10px ${accent}55, inset 0 0 6px ${accent}22`;
+    tile.innerHTML = `
+      <div class="wmt-top">
+        ${getWeaponSVG(id, active ? accent : '#c8d8f8', 15)}
+        <span class="wmt-type" style="color:${accent};background:${accent}1a">${w.isMelee ? 'CẬN' : 'XA'}</span>
+      </div>
+      <div class="wmt-name" style="color:${active ? accent : '#fff'}">${w.name}</div>
+      <div class="wmt-bars">
+        <div class="wmt-bar"><i style="width:${meta.dmg}%;background:${accent}"></i></div>
+        <div class="wmt-bar"><i style="width:${meta.spd}%;background:#39ff14"></i></div>
+      </div>
+    `;
+    tile.onclick = () => openWeaponInfo(id);
+    wrap.appendChild(tile);
+  });
+};
