@@ -563,11 +563,11 @@
     if (state.floatTexts.length > 35) state.floatTexts.shift();
     state.floatTexts.push({ x, y, text, color, life: 0.55 });
   }
-  function damagePlayer(rawDmg) {
+  function damagePlayer(rawDmg) { rawDmg = Number(rawDmg); if (!Number.isFinite(rawDmg) || rawDmg <= 0) rawDmg = 10 + (state.wave || 1) * 2;
     const p = state.player, s = state.stats;
     if (p.downed || p.invuln > 0) return;
     const mitigated = Math.max(1, Math.round(rawDmg / (1 + Math.max(0, s.armor) * 0.12)));
-    p.hp -= mitigated; p.invuln = 0.55; state.shake = 10;
+    if (!Number.isFinite(mitigated) || mitigated <= 0) mitigated = 10; if (!Number.isFinite(p.hp)) p.hp = p.maxHp || 100; p.hp -= mitigated; p.invuln = 0.55; state.shake = 10;
     addFloatText(p.x, p.y - 24, `-${mitigated}`, '#ff2a55');
     spawnParticles(p.x, p.y, '#ff2a55', 14, 180);
     if (p.hp <= 0) {
