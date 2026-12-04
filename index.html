@@ -3,71 +3,88 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>NULLGRID v0.2</title>
+<title>NULLGRID v0.4</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
 <canvas id="gameCanvas"></canvas>
 
-<!-- HUD TRONG TRẬN -->
 <div id="hud" class="hidden">
   <div class="hud-col">
-    <div class="hp-bar">
-      <div id="hpFill" style="width:100%"></div>
-      <div id="hpText">100 / 100</div>
-    </div>
+    <div class="hp-bar"><div id="hpFill" style="width:100%"></div><div id="hpText">100 / 100</div></div>
     <div class="hud-row">
       <div class="pill c-lime">DATA: <span id="hudData">0</span></div>
       <div class="pill c-mag">KILL: <span id="hudKills">0</span></div>
     </div>
   </div>
-
-  <div class="wave-box">
-    <div id="waveLabel">WAVE 1</div>
-    <div id="waveTimer">20</div>
-  </div>
-
+  <div class="wave-box"><div id="waveLabel">WAVE 1</div><div id="waveTimer">30</div></div>
   <div class="hud-col right">
     <div class="pill c-cyan" id="hudSlots">LÕI: 1/6</div>
+    <div class="pill c-lime hidden" id="hudNet">P2P: 1P</div>
   </div>
 </div>
 
-<!-- NÚT DASH -->
-<div id="dashBtn" class="hidden">
-  <span>DASH</span>
-  <div id="dashDots">⚡⚡</div>
-</div>
+<div id="dashBtn" class="hidden"><span>DASH</span><div id="dashDots">⚡⚡</div></div>
 
-<!-- MÀN HÌNH CHÍNH (CHỌN VŨ KHÍ KHỞI ĐẦU) -->
-<div id="startScreen" class="overlay">
+<!-- START HUB -->
+<div id="startScreen" class="overlay start-hub">
+  <div class="sys-badge">● SYSTEM ONLINE // v0.4 CYBER-ARENA</div>
   <div class="logo">NULLGRID</div>
-  <div class="sub">v0.2 // CHỌN CHIP VŨ KHÍ KHỞI ĐẦU</div>
+  <div class="sub">SINH TỒN NEON • HỢP NHẤT VŨ KHÍ • P2P CO-OP</div>
+
+  <div class="mode-tabs">
+    <button id="modeSoloBtn" class="mode-tab active">⚡ ĐƠN ĐẤU (SOLO)</button>
+    <button id="modeMultiBtn" class="mode-tab">🌐 ĐỒNG ĐỘI (CO-OP)</button>
+  </div>
+
+  <!-- SẢNH MULTIPLAYER P2P -->
+  <div id="multiLobby" class="lobby-box hidden">
+    <div class="lobby-row">
+      <button id="hostRoomBtn" class="btn-act merge">TẠO PHÒNG</button>
+      <div id="roomCodeBox" class="room-code">MÃ: ----</div>
+      <button id="copyCodeBtn" class="btn-act sell hidden">COPY</button>
+    </div>
+    <div class="lobby-row">
+      <input id="joinCodeInput" class="code-input" type="tel" maxlength="4" placeholder="Nhập mã 4 số...">
+      <button id="joinRoomBtn" class="btn-act fusion">VÀO PHÒNG</button>
+    </div>
+    <div id="lobbyStatus" class="lobby-status">Chế độ Co-op 2–4 người qua WebRTC P2P.</div>
+    <div id="lobbyPlayers" class="lobby-players"></div>
+  </div>
+
+  <div class="section-label">CHỌN CHIP VŨ KHÍ KHỞI ĐẦU</div>
   <div id="starterList" class="starter-grid"></div>
-  <button class="btn-main" id="startBtn">KHỞI CHẠY HỆ THỐNG</button>
+
+  <div class="start-actions">
+    <button id="openGuideBtn" class="btn-reroll">📖 FUSION</button>
+    <button id="startBtn" class="btn-main flex-2">KHỞI CHẠY HỆ THỐNG</button>
+  </div>
 </div>
 
-<!-- SHOP CYBERDECK -->
+<!-- MODAL CÔNG THỨC FUSION -->
+<div id="guideModal" class="overlay hidden">
+  <div class="lobby-box" style="max-width:400px;">
+    <h3 style="color:#ff2a55;margin-bottom:8px;font-size:14px;">☢️ CÔNG THỨC FUSION ĐỎ (2 CHIP VÀNG)</h3>
+    <div class="guide-list">
+      <div>⚡ <b>Laser</b> + 🪐 <b>Quỹ Đạo</b> ➔ <b>Twin Gyro</b> (2 tia quay quét)</div>
+      <div>⚡ <b>Laser</b> + ⛓️ <b>Hồ Quang</b> ➔ <b>Prism Storm</b> (Laser tóe sét)</div>
+      <div>🌀 <b>Xung Kích</b> + 🪐 <b>Quỹ Đạo</b> ➔ <b>Hố Đen</b> (Hút & nổ)</div>
+      <div>🔫 <b>Đạn Xung</b> + ⚡ <b>Laser</b> ➔ <b>Railgun</b> (Xuyên giáp siêu tốc)</div>
+    </div>
+    <div class="sub-mini" style="margin:8px 0;">* Tối đa 2 kỹ năng Fusion khác nhau trong 1 trận.</div>
+    <button id="closeGuideBtn" class="btn-main" style="width:100%;">ĐÃ HIỂU</button>
+  </div>
+</div>
+
+<!-- SHOP -->
 <div id="shopScreen" class="overlay hidden">
   <div class="shop-head">
-    <div>
-      <h2 id="shopTitle">WAVE 1 XONG</h2>
-      <span class="sub-mini">6 PHẨM • GHÉP 2 CÙNG CẤP • FUSION ĐỎ</span>
-    </div>
-    <div class="shop-head-right">
-      <button id="toggleStatsBtn" class="btn-stat">CHỈ SỐ 📊</button>
-      <div class="data-badge">DATA: <span id="shopData">0</span></div>
-    </div>
+    <div><h2 id="shopTitle">WAVE 1 XONG</h2><span class="sub-mini">6 PHẨM • GHÉP 2 CÙNG CẤP • FUSION ĐỎ</span></div>
+    <div class="shop-head-right"><button id="toggleStatsBtn" class="btn-stat">CHỈ SỐ 📊</button><div class="data-badge">DATA: <span id="shopData">0</span></div></div>
   </div>
-
-  <!-- BẢNG CHỈ SỐ MỞ RỘNG (ẨN/HIỆN) -->
   <div id="statsDrawer" class="stats-drawer hidden"></div>
-
-  <!-- 6 Ô CHIP VŨ KHÍ -->
   <div class="section-label">LÕI VŨ KHÍ (TỐI ĐA 6)</div>
   <div id="weaponSlots" class="weapon-grid"></div>
-
-  <!-- THANH THAO TÁC KHI CHỌN CHIP -->
   <div id="slotActions" class="slot-actions">
     <span id="slotInfo">Chạm vào chip vũ khí để ghép phẩm, Fusion hoặc bán.</span>
     <div class="action-btns">
@@ -76,17 +93,11 @@
       <button id="sellBtn" class="btn-act sell hidden">BÁN</button>
     </div>
   </div>
-
-  <!-- DẢI MODULE ĐÃ SỞ HỮU -->
   <div class="section-label">MODULE ĐÃ CÀI (<span id="modCount">0</span>)</div>
   <div id="moduleStrip" class="mod-strip"></div>
-
-  <!-- 3 THẺ SHOP -->
   <div id="shopCards" class="shop-cards"></div>
-
-  <!-- ĐIỀU HƯỚNG SHOP -->
   <div class="shop-foot">
-    <button id="rerollBtn" class="btn-reroll">ĐỔI (5)</button>
+    <button id="rerollBtn" class="btn-reroll">ĐỔI (6)</button>
     <button id="nextWaveBtn" class="btn-main flex-2">WAVE TIẾP ▶</button>
   </div>
 </div>
@@ -98,7 +109,9 @@
   <button class="btn-main" id="restartBtn">KHỞI ĐỘNG LẠI</button>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="data.js"></script>
+<script src="net.js"></script>
 <script src="shop.js"></script>
 <script src="game.js"></script>
 </body>
