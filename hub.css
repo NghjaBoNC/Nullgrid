@@ -231,3 +231,33 @@
   padding: 12px 0 14px;
   background: linear-gradient(to top, rgba(5, 7, 15, 0.98) 72%, rgba(5, 7, 15, 0));
 }
+
+/* FIX SCROLL SOLO + MULTI + SHOP + CODEX v0.94 */
+#startScreen.start-hub {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  position: fixed !important;
+  inset: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 14px 14px 0 !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+#startScreen.start-hub > * {
+  flex-shrink: 0 !important;
+}
+#startScreen, #startScreen *,
+#shopScreen, #shopScreen *,
+#guideModal, #guideModal *,
+#rewardModal, #rewardModal * {
+  touch-action: pan-y !important;
+}
+#shopScreen {
+  justify-content: flex-start !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
