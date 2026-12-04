@@ -2,6 +2,7 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, DPR = 1, nextEnemyUid = 1, nextShardId = 1, nextChestId = 1;
+  const peerSmooth = {}; // Lưu tọa độ nội suy 60fps của đồng đội
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -46,6 +47,7 @@
     state.player = {
       x: CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 80,
       y: CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 80,
+      vx: 0, vy: 0,
       r: 16, hp: s.finalMaxHp, maxHp: s.finalMaxHp, invuln: 0,
       downed: false, reviveProg: 0,
       dashCharges: 2, maxDash: 2, dashRecharge: 0, dashActive: 0,
@@ -145,6 +147,7 @@
 
     p.x = CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 90;
     p.y = CONFIG.ARENA_SIZE / 2 + (Math.random() - 0.5) * 90;
+    p.vx = 0; p.vy = 0;
     p.maxHp = s.finalMaxHp;
     p.downed = false; p.reviveProg = 0;
     p.hp = Math.min(p.maxHp, Math.max(Math.round(p.maxHp * 0.5), p.hp + Math.round(p.maxHp * 0.12)));
@@ -153,6 +156,7 @@
     for (const id in NET.peers) {
       NET.peers[id].downed = false; NET.peers[id].reviveProg = 0;
       NET.peers[id].ready = false; NET.peers[id].justRevived = false;
+      delete peerSmooth[id];
     }
 
     state.weapons.forEach((w, idx) => { if (w) w.timer = 0.08 + idx * 0.14 + Math.random() * 0.18; });
@@ -203,13 +207,14 @@
     const dropVal = Math.floor(exactDrop) + (Math.random() < (exactDrop % 1) ? 1 : 0);
     if (dropVal > 0) {
       if (state.shards.length >= 120) state.shards.shift();
-      state.shards.push({ sid: nextShardId++, x: Math.round(e.x), y: Math.round(e.y), val: dropVal, ttl: 28 });
+      const sx = Math.round(e.x), sy = Math.round(e.y);
+      state.shards.push({ sid: nextShardId++, x: sx, y: sy, sx, sy, val: dropVal, ttl: 28, magnetized: false });
     }
-    // Tỉ lệ rơi rương 6 phẩm thấp (5% quái thường, 9% Tank/Shooter)
     const chestChance = (e.type === 'tank' || e.type === 'shooter') ? 0.09 : 0.05;
     if (Math.random() < chestChance && state.chests.length < 18) {
       const tier = rollSixTier(state.wave);
-      state.chests.push({ cid: nextChestId++, x: Math.round(e.x + 8), y: Math.round(e.y - 8), tier, ttl: 45 });
+      const cx = Math.round(e.x + 8), cy = Math.round(e.y - 8);
+      state.chests.push({ cid: nextChestId++, x: cx, y: cy, cx, cy, tier, ttl: 45, magnetized: false });
     }
   }
 
@@ -448,9 +453,29 @@
     if (!NET.myId || !NET.peers[NET.myId]) return;
     const p = state.player, me = NET.peers[NET.myId];
     me.x = Math.round(p.x); me.y = Math.round(p.y);
+    me.vx = Math.round(p.vx || 0); me.vy = Math.round(p.vy || 0);
     me.hp = Math.ceil(p.hp); me.maxHp = p.maxHp;
     me.downed = p.downed; me.reviveProg = p.reviveProg;
     me.ready = state.myReady;
+  }
+
+  function updatePeerInterpolation(dt) {
+    if (!NET.isActive()) return;
+    for (const id in NET.peers) {
+      if (id === NET.myId) continue;
+      const pr = NET.peers[id];
+      let sm = peerSmooth[id];
+      if (!sm || Math.hypot(pr.x - sm.x, pr.y - sm.y) > 260) {
+        peerSmooth[id] = { x: pr.x, y: pr.y };
+        continue;
+      }
+      // Dự đoán hướng di chuyển theo vận tốc + kéo mượt về tọa độ thực tế
+      sm.x += (pr.vx || 0) * dt;
+      sm.y += (pr.vy || 0) * dt;
+      const blend = 1 - Math.exp(-18 * dt);
+      sm.x += (pr.x - sm.x) * blend;
+      sm.y += (pr.y - sm.y) * blend;
+    }
   }
 
   function checkTeamConditions() {
@@ -522,20 +547,41 @@
       }
       state.player.reviveProg = serverMe.reviveProg || 0;
     }
+
     const localMap = new Map(state.enemies.map(e => [e.uid, e]));
     state.enemies = snap.enemies.map(se => {
       const loc = localMap.get(se.uid);
       return loc ? Object.assign(loc, { tx: se.x, ty: se.y, hp: se.hp, dead: se.dead }) : Object.assign({}, se, { tx: se.x, ty: se.y, flash: 0 });
     });
     state.enemyBullets = snap.enemyBullets || [];
-    state.shards = (snap.shards || []).filter(sh => !state.collectedSids.has(sh.sid));
-    state.chests = (snap.chests || []).filter(ch => !state.collectedCids.has(ch.cid));
+
+    // Giữ nguyên tọa độ hút nam châm trên máy Client, không để gói mạng Host kéo giật ngược lại
+    const shardMap = new Map(state.shards.map(s => [s.sid, s]));
+    state.shards = (snap.shards || [])
+      .filter(sh => !state.collectedSids.has(sh.sid))
+      .map(sh => {
+        const loc = shardMap.get(sh.sid);
+        if (loc) {
+          loc.val = sh.val;
+          return loc;
+        }
+        return { sid: sh.sid, x: sh.x, y: sh.y, sx: sh.x, sy: sh.y, val: sh.val, magnetized: false };
+      });
+
+    const chestMap = new Map(state.chests.map(c => [c.cid, c]));
+    state.chests = (snap.chests || [])
+      .filter(ch => !state.collectedCids.has(ch.cid))
+      .map(ch => {
+        const loc = chestMap.get(ch.cid);
+        if (loc) return loc;
+        return { cid: ch.cid, x: ch.x, y: ch.y, cx: ch.x, cy: ch.y, tier: ch.tier, magnetized: false };
+      });
   });
 
   function update(dt) {
     if (NET.isActive()) {
       NET.syncAccum += dt;
-      if (NET.syncAccum >= 0.065) {
+      if (NET.syncAccum >= 0.04) {
         NET.syncAccum = 0;
         syncMyPeerObj();
         if (NET.isHost) {
@@ -543,8 +589,8 @@
             mode: state.mode, wave: state.wave, peers: NET.peers, waveTime: state.waveTime,
             enemies: state.enemies.map(e => ({ uid: e.uid, type: e.type, x: Math.round(e.x), y: Math.round(e.y), r: e.r, hp: e.hp, color: e.color, val: e.val, dead: !!e.dead })),
             enemyBullets: state.enemyBullets,
-            shards: state.shards,
-            chests: state.chests
+            shards: state.shards.map(sh => ({ sid: sh.sid, x: sh.sx ?? Math.round(sh.x), y: sh.sy ?? Math.round(sh.y), val: sh.val })),
+            chests: state.chests.map(ch => ({ cid: ch.cid, x: ch.cx ?? Math.round(ch.x), y: ch.cy ?? Math.round(ch.y), tier: ch.tier }))
           });
           checkTeamConditions();
         } else {
@@ -554,6 +600,8 @@
     }
 
     if (state.mode !== 'play') return;
+
+    updatePeerInterpolation(dt);
 
     if (!NET.isActive() || NET.isHost) {
       state.waveTime -= dt; state.waveElapsed += dt;
@@ -584,22 +632,27 @@
       if (kx || ky) { const kd = Math.hypot(kx, ky); mx = kx / kd; my = ky / kd; }
 
       if (p.dashActive > 0) {
-        p.dashActive -= dt; p.x += p.dashDirX * 720 * dt; p.y += p.dashDirY * 720 * dt;
+        p.dashActive -= dt;
+        p.vx = p.dashDirX * 720; p.vy = p.dashDirY * 720;
       } else {
         if (Math.hypot(mx, my) > 0.1) { p.dashDirX = mx; p.dashDirY = my; }
-        p.x += mx * s.finalSpeed * dt; p.y += my * s.finalSpeed * dt;
+        p.vx = mx * s.finalSpeed; p.vy = my * s.finalSpeed;
       }
+      p.x += p.vx * dt; p.y += p.vy * dt;
       p.x = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.x));
       p.y = Math.max(p.r, Math.min(CONFIG.ARENA_SIZE - p.r, p.y));
 
       if (NET.isActive()) {
         for (const id in NET.peers) {
           const other = NET.peers[id];
-          if (id !== NET.myId && other.downed && Math.hypot(other.x - p.x, other.y - p.y) <= 65) {
+          const sm = peerSmooth[id] || other;
+          if (id !== NET.myId && other.downed && Math.hypot(sm.x - p.x, sm.y - p.y) <= 65) {
             NET.sendToHost('revive_ping', { targetId: id, dt });
           }
         }
       }
+    } else {
+      p.vx = 0; p.vy = 0;
     }
 
     if (!NET.isActive() || NET.isHost) {
@@ -634,7 +687,8 @@
       e.flash = Math.max(0, e.flash - dt);
 
       if (NET.isActive() && !NET.isHost && e.tx !== undefined) {
-        e.x += (e.tx - e.x) * 0.35; e.y += (e.ty - e.y) * 0.35;
+        const eBlend = 1 - Math.exp(-18 * dt);
+        e.x += (e.tx - e.x) * eBlend; e.y += (e.ty - e.y) * eBlend;
       } else if (targets.length > 0) {
         let best = targets[0], bestD = Math.hypot(best.x - e.x, best.y - e.y);
         for (let k = 1; k < targets.length; k++) {
@@ -666,15 +720,20 @@
       }
     }
 
-    // Nhặt DATA -> nhận cả DATA lẫn EXP
+    // Nhặt DATA + EXP mượt 60FPS trên cả Host lẫn Client
     for (let i = state.shards.length - 1; i >= 0; i--) {
       const sh = state.shards[i];
       if ((!NET.isActive() || NET.isHost) && sh.ttl !== undefined && (sh.ttl -= dt) <= 0) {
         state.shards.splice(i, 1); continue;
       }
       const dx = p.x - sh.x, dy = p.y - sh.y, dist = Math.hypot(dx, dy);
-      if (!p.downed && dist < s.pickupRange) { sh.x += (dx / (dist || 1)) * 460 * dt; sh.y += (dy / (dist || 1)) * 460 * dt; }
-      if (!p.downed && dist < p.r + 12) {
+      if (!p.downed && (sh.magnetized || dist < s.pickupRange)) {
+        sh.magnetized = true;
+        const pullSpd = Math.max(480, s.finalSpeed + 180);
+        sh.x += (dx / (dist || 1)) * pullSpd * dt;
+        sh.y += (dy / (dist || 1)) * pullSpd * dt;
+      }
+      if (!p.downed && dist < p.r + 13) {
         state.data += sh.val;
         gainExp(sh.val);
         if (sh.sid) state.collectedSids.add(sh.sid);
@@ -682,14 +741,19 @@
       }
     }
 
-    // Nhặt Rương 6 phẩm -> lưu chờ mở sau khi kết thúc wave
+    // Nhặt Rương 6 phẩm mượt 60FPS trên cả Host lẫn Client
     for (let i = state.chests.length - 1; i >= 0; i--) {
       const ch = state.chests[i];
       if ((!NET.isActive() || NET.isHost) && ch.ttl !== undefined && (ch.ttl -= dt) <= 0) {
         state.chests.splice(i, 1); continue;
       }
       const dx = p.x - ch.x, dy = p.y - ch.y, dist = Math.hypot(dx, dy);
-      if (!p.downed && dist < s.pickupRange * 1.15) { ch.x += (dx / (dist || 1)) * 380 * dt; ch.y += (dy / (dist || 1)) * 380 * dt; }
+      if (!p.downed && (ch.magnetized || dist < s.pickupRange * 1.15)) {
+        ch.magnetized = true;
+        const pullSpd = Math.max(420, s.finalSpeed + 140);
+        ch.x += (dx / (dist || 1)) * pullSpd * dt;
+        ch.y += (dy / (dist || 1)) * pullSpd * dt;
+      }
       if (!p.downed && dist < p.r + 14) {
         const ct = TIERS[ch.tier];
         state.pendingChests.push({ tier: ch.tier });
@@ -751,7 +815,6 @@
       ctx.beginPath(); ctx.moveTo(sh.x, sh.y - 6); ctx.lineTo(sh.x + 5, sh.y); ctx.lineTo(sh.x, sh.y + 6); ctx.lineTo(sh.x - 5, sh.y); ctx.closePath(); ctx.fill();
     }
 
-    // Vẽ Rương 6 phẩm trên bản đồ
     for (const ch of state.chests) {
       const col = TIERS[ch.tier].color;
       ctx.strokeStyle = col; ctx.lineWidth = 2;
@@ -771,19 +834,21 @@
       ctx.fill();
     }
 
+    // Vẽ đồng đội bằng tọa độ nội suy 60FPS (peerSmooth)
     if (NET.isActive()) {
       for (const id in NET.peers) {
         if (id === NET.myId) continue;
         const pr = NET.peers[id];
+        const sm = peerSmooth[id] || pr;
         ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
         if (pr.downed) {
-          ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 48, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sm.x, sm.y, 48, 0, Math.PI * 2); ctx.stroke();
           ctx.strokeStyle = '#39ff14'; ctx.lineWidth = 4; ctx.beginPath();
-          ctx.arc(pr.x, pr.y, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (pr.reviveProg || 0) / 2.5)); ctx.stroke();
-          ctx.fillStyle = '#ff2a55'; ctx.fillText(`CỨU ${pr.name}`, pr.x, pr.y - 54);
+          ctx.arc(sm.x, sm.y, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (pr.reviveProg || 0) / 2.5)); ctx.stroke();
+          ctx.fillStyle = '#ff2a55'; ctx.fillText(`CỨU ${pr.name}`, sm.x, sm.y - 54);
         } else {
-          ctx.fillStyle = pr.color; ctx.beginPath(); ctx.arc(pr.x, pr.y, 16, 0, Math.PI * 2); ctx.fill();
-          ctx.fillText(pr.name, pr.x, pr.y - 24);
+          ctx.fillStyle = pr.color; ctx.beginPath(); ctx.arc(sm.x, sm.y, 16, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText(pr.name, sm.x, sm.y - 24);
         }
       }
     }
