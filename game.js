@@ -1033,28 +1033,108 @@
             const ang = p.sawAngle + slot * 0.8 + (k * Math.PI * 2) / sawCount;
             drawSawBlade(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 13 * area, -p.sawAngle * 3, color);
           }
-      } else if (wObj.id === 'fusion_vortex') {
-        const vortexR = range * area, orbitR = vortexR * 0.78;
-        const blades = 5 + projCount;
-        const curAng = p.sawAngle * 1.2;
-        const prevAng = (wObj.lastVortexAng !== undefined) ? wObj.lastVortexAng : curAng;
-        if (!wObj.hitTimes) wObj.hitTimes = new WeakMap();
-        wObj.vortexClock = (wObj.vortexClock || 0) + dt;
-        for (let k = 0; k < blades; k++) {
-          const off = (k * Math.PI * 2) / blades;
-          const vx1 = p.x + Math.cos(prevAng + off) * orbitR, vy1 = p.y + Math.sin(prevAng + off) * orbitR;
-          const vx2 = p.x + Math.cos(curAng + off) * orbitR, vy2 = p.y + Math.sin(curAng + off) * orbitR;
-          for (const e of state.enemies) {
-            if (e.dead) continue;
-            const lastHit = wObj.hitTimes.get(e) || -999;
-            if (wObj.vortexClock - lastHit < cd) continue;
-            if (distToSegment(e.x, e.y, vx1, vy1, vx2, vy2) <= e.r + 24 * area) {
-              wObj.hitTimes.set(e, wObj.vortexClock);
-              dealDamage(e, dmg, '#ff2a55');
-              const kd = Math.hypot(e.x - p.x, e.y - p.y) || 1;
-              e.x += ((e.x - p.x) / kd) * 14;
-              e.y += ((e.y - p.y) / kd) * 14;
-            }
+        } else if (wObj.id === 'fusion_vortex') {
+          const vortexR = range * area, blades = 5 + projCount;
+          for (let k = 0; k < blades; k++) {
+            const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
+            drawSawBlade(p.x + Math.cos(ang) * (vortexR * 0.78), p.y + Math.sin(ang) * (vortexR * 0.78), 24 * area, p.sawAngle * 4, '#ff2a55');
           }
+        } else if (wObj.id === 'fusion_gyro') {
+          const gyroR = Math.min(175, range), beamCount = 2 + (s.bonusProj || 0);
+          for (let k = 0; k < beamCount; k++) {
+            const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
+            ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 7; ctx.beginPath();
+            ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(ang) * gyroR, p.y + Math.sin(ang) * gyroR); ctx.stroke();
+          }
+        } else if (wObj.id === 'fusion_singularity') {
+          ctx.strokeStyle = 'rgba(255, 42, 85, 0.25)'; ctx.lineWidth = 2; ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.min(def.range * 2.0, range * area), 0, Math.PI * 2); ctx.stroke();
         }
-        wObj.lastVortexAng = curAng;
+      }
+    }
+
+    for (const sl of state.slashes) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, sl.life / sl.maxLife);
+      ctx.fillStyle = `${sl.color}33`; ctx.strokeStyle = sl.color; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke(); ctx.restore();
+    }
+
+    for (const rg of state.rings) {
+      ctx.strokeStyle = rg.color; ctx.globalAlpha = Math.max(0, rg.life / rg.maxLife); ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const bm of state.beams) {
+      ctx.strokeStyle = bm.color; ctx.lineWidth = bm.width * (bm.life / 0.16);
+      ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+      if (bm.isSpear) {
+        const ang = Math.atan2(bm.y2 - bm.y1, bm.x2 - bm.x1);
+        ctx.fillStyle = '#ffffff'; ctx.beginPath();
+        ctx.moveTo(bm.x2 + Math.cos(ang) * 14, bm.y2 + Math.sin(ang) * 14);
+        ctx.lineTo(bm.x2 + Math.cos(ang + 2.4) * 12, bm.y2 + Math.sin(ang + 2.4) * 12);
+        ctx.lineTo(bm.x2 + Math.cos(ang - 2.4) * 12, bm.y2 + Math.sin(ang - 2.4) * 12);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    for (const ac of state.arcs) {
+      ctx.strokeStyle = ac.color; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ac.x1, ac.y1);
+      ctx.lineTo((ac.x1 + ac.x2) / 2 + (Math.random() - 0.5) * 24, (ac.y1 + ac.y2) / 2 + (Math.random() - 0.5) * 24);
+      ctx.lineTo(ac.x2, ac.y2); ctx.stroke();
+    }
+
+    for (const b of state.bullets) {
+      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r || 5, 0, Math.PI * 2); ctx.fill();
+      if (b.homing) {
+        ctx.strokeStyle = b.color; ctx.lineWidth = 2.5; ctx.beginPath();
+        ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.stroke();
+      }
+    }
+    for (const eb of state.enemyBullets) { ctx.fillStyle = '#ffae00'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill(); }
+
+    if (p.downed) {
+      ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 48, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,42,85,0.4)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = (p.invuln > 0 && Math.floor(p.invuln * 20) % 2) ? '#ffffff' : (NET.myColor || '#00f3ff');
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    for (const pt of state.particles) { ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, pt.size, pt.size); }
+    ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+    for (const ft of state.floatTexts) { ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); }
+    ctx.restore();
+
+    if (input.joyActive && state.mode === 'play' && !p.downed) {
+      ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(input.startX, input.startY, 46, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(0, 243, 255, 0.5)'; ctx.beginPath(); ctx.arc(input.startX + input.moveX * 46, input.startY + input.moveY * 46, 18, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now; update(dt); render(); requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  initStarterPicker();
+  document.getElementById('startBtn').onclick = () => startNewGame(false);
+  document.getElementById('restartBtn').onclick = () => startNewGame(false);
+  document.getElementById('toggleStatsBtn').onclick = () => document.getElementById('statsDrawer').classList.toggle('hidden');
+  document.getElementById('rerollBtn').onclick = () => {
+    if (state.data < state.rerollCost) return;
+    state.data -= state.rerollCost; state.rerollCost = Math.round(state.rerollCost * 1.4) + 3;
+    for (let i = 0; i < 3; i++) {
+      if (!state.shopOffers[i].locked || state.shopOffers[i].bought) state.shopOffers[i] = generateSingleOffer(state);
+    }
+    renderShopAll(state);
+  };
+  document.getElementById('nextWaveBtn').onclick = () => {
+    if (!NET.isActive()) { state.wave++; startWave(); return; }
+    state.myReady = !state.myReady;
+    document.getElementById('nextWaveBtn').textContent = state.myReady ? 'ĐÃ SẴN SÀNG ✓ (CHỜ TEAM)' : `SẴN SÀNG WAVE ${state.wave + 1} ▶`;
+  };
+})();
