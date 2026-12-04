@@ -200,20 +200,31 @@ function updateSlotActionBar(state) {
 }
 
 function renderModuleStrip(state) {
-  const strip = document.getElementById('moduleStrip');
-  strip.innerHTML = '';
-  let total = 0;
+  const drawer = document.getElementById('modsDrawer');
+  let total = 0, html = '';
   for (const id in state.ownedMods) {
     const cnt = state.ownedMods[id];
     if (!cnt) continue;
     total += cnt;
     const mod = MODULES.find(m => m.id === id), t = TIERS[mod.tier];
-    const badge = document.createElement('div');
-    badge.className = 'mod-badge'; badge.style.borderColor = t.color; badge.style.color = t.color;
-    badge.textContent = `${mod.icon} ${mod.name} ${cnt}/${mod.maxCount}`;
-    strip.appendChild(badge);
+    html += `<div class="mod-drawer-item" style="border-color:${t.color}66"><div class="mod-drawer-top" style="color:${t.color}"><span>${mod.icon} ${mod.name}</span><span>${cnt}/${mod.maxCount}</span></div><div class="mod-drawer-desc">${mod.desc}</div></div>`;
   }
-  document.getElementById('modCount').textContent = total;
+  const countEl = document.getElementById('modCount');
+  if (countEl) countEl.textContent = total;
+  if (drawer) {
+    drawer.innerHTML = total ? `<div style="font-size:10px;font-weight:900;color:#bf5af2;margin-bottom:6px;">MODULE ĐÃ CÀI (${total})</div><div class="mod-drawer-grid">${html}</div>` : `<div style="font-size:10.5px;color:#9ab0d6;text-align:center;padding:8px;">Chưa cài module nào. Mua thẻ Module bên dưới để kích hoạt!</div>`;
+  }
+  const modBtn = document.getElementById('toggleModsBtn');
+  if (modBtn && !modBtn.dataset.bound) {
+    modBtn.dataset.bound = '1';
+    modBtn.onclick = () => {
+      const sd = document.getElementById('statsDrawer');
+      if (sd) sd.classList.add('hidden');
+      if (drawer) drawer.classList.toggle('hidden');
+    };
+    const statBtn = document.getElementById('toggleStatsBtn');
+    if (statBtn) statBtn.addEventListener('click', () => { if (drawer) drawer.classList.add('hidden'); });
+  }
 }
 
 function renderShopCards(state) {

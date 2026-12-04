@@ -388,3 +388,19 @@ html, body {
 }
 .pager-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
 #shopScreen.hidden { display: none !important; }
+
+/* SHOP INSTALLED MODULES DRAWER v1.10 */
+#modsDrawer {
+  position: fixed !important; left: 10px; right: 10px; top: 50px; z-index: 55;
+  background: rgba(9, 14, 28, 0.98) !important;
+  border: 1.5px solid #bf5af2 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.92);
+  max-height: 62dvh; overflow-y: auto;
+}
+.mod-drawer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.mod-drawer-item {
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px; padding: 6px 8px; text-align: left;
+}
+.mod-drawer-top { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; margin-bottom: 2px; }
+.mod-drawer-desc { font-size: 9px; color: #9ab0d6; line-height: 1.25; }

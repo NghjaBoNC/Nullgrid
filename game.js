@@ -456,7 +456,10 @@
               const pad = Math.asin(Math.min(1, (e.r + 10) / Math.max(1, d)));
               if (rel <= sweep + pad || rel >= Math.PI * 2 - pad) hit = true;
             }
-            if (hit) dealDamage(e, gyroDmg, '#ff2a55');
+            if (hit) {
+              dealDamage(e, gyroDmg, '#ff2a55');
+              if (Math.random() < 0.35) spawnParticles(e.x, e.y, '#ff2a55', 2, 80);
+            }
           }
         }
         wObj.lastGyroAng = p.gyroAngle;
@@ -468,7 +471,10 @@
           const t = pool[(slot + k) % pool.length];
           const ang = jitterAngle(Math.atan2(t.y - p.y, t.x - p.x), 0.07);
           const ex = p.x + Math.cos(ang) * range, ey = p.y + Math.sin(ang) * range;
-          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#ff2a55', width: 6, life: 0.2 });
+          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#ff2a55', width: 9, life: 0.22 });
+          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#00f3ff', width: 4.5, life: 0.20 });
+          state.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color: '#ffffff', width: 1.8, life: 0.16 });
+          state.rings.push({ x: t.x, y: t.y, r: 6, maxR: 32, color: '#00f3ff', life: 0.22, maxLife: 0.22 });
           for (const e of state.enemies) {
             if (!e.dead && distToSegment(e.x, e.y, p.x, p.y, ex, ey) <= e.r + 10) {
               dealDamage(e, dmg, '#ff2a55');
@@ -491,7 +497,8 @@
         }
         if (wObj.timer <= 0) {
           wObj.timer = jitterCd(cd);
-          state.rings.push({ x: p.x, y: p.y, r: pullRadius, maxR: 20, color: '#ff2a55', life: 0.3, maxLife: 0.3 });
+          state.rings.push({ x: p.x, y: p.y, r: pullRadius, maxR: 22, color: '#ff2a55', life: 0.34, maxLife: 0.34 });
+          state.rings.push({ x: p.x, y: p.y, r: pullRadius * 0.55, maxR: 16, color: '#bf5af2', life: 0.28, maxLife: 0.28 });
           for (const e of state.enemies) {
             if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= pullRadius + e.r) dealDamage(e, dmg, '#ff2a55');
           }
@@ -500,6 +507,7 @@
         const pool = getNearestEnemies(p.x, p.y, range, 3);
         if (!pool.length) continue;
         wObj.timer = jitterCd(cd);
+        state.rings.push({ x: p.x, y: p.y, r: 10, maxR: 34, color: '#ff2a55', life: 0.18, maxLife: 0.18 });
         const baseAng = jitterAngle(Math.atan2(pool[0].y - p.y, pool[0].x - p.x), 0.06);
         const arenaMax = (typeof CONFIG !== 'undefined' && CONFIG.ARENA_SIZE) ? CONFIG.ARENA_SIZE : 1600;
         for (let k = 0; k < projCount; k++) {
@@ -510,10 +518,13 @@
             const ty = rdy > 0 ? (arenaMax - cy) / rdy : (rdy < 0 ? -cy / rdy : 1e9);
             const tHit = Math.max(10, Math.min(tx, ty, 1500));
             const nx = cx + rdx * tHit, ny = cy + rdy * tHit;
-            state.beams.push({ x1: cx, y1: cy, x2: nx, y2: ny, color: b === 0 ? '#ff2a55' : '#00f3ff', width: Math.max(4, 7 - b), life: 0.18 + b * 0.03 });
+            const bCol = b === 0 ? '#ff2a55' : '#00f3ff';
+            state.beams.push({ x1: cx, y1: cy, x2: nx, y2: ny, color: bCol, width: Math.max(4.5, 8 - b), life: 0.20 + b * 0.03 });
+            state.beams.push({ x1: cx, y1: cy, x2: nx, y2: ny, color: '#ffffff', width: Math.max(1.5, 2.6 - b * 0.3), life: 0.16 + b * 0.02 });
+            spawnParticles(nx, ny, bCol, 4, 110);
             const segDmg = dmg * (1 + b * 0.15);
             for (const e of state.enemies) {
-              if (!e.dead && distToSegment(e.x, e.y, cx, cy, nx, ny) <= e.r + 12) dealDamage(e, segDmg, b === 0 ? '#ff2a55' : '#00f3ff');
+              if (!e.dead && distToSegment(e.x, e.y, cx, cy, nx, ny) <= e.r + 12) dealDamage(e, segDmg, bCol);
             }
             if (tx < ty) rdx = -rdx; else rdy = -rdy;
             cx = nx + rdx * 2; cy = ny + rdy * 2;
@@ -553,10 +564,12 @@
           const t = pool[k % pool.length];
           const ang = Math.atan2(t.y - p.y, t.x - p.x) + (k - (count - 1) / 2) * 0.3;
           const spd = 510;
+          state.rings.push({ x: t.x, y: t.y, r: (t.r || 14) + 12, maxR: (t.r || 14) + 3, color: '#ff2a55', life: 0.24, maxLife: 0.24 });
+          spawnParticles(p.x - Math.cos(ang) * 12, p.y - Math.sin(ang) * 12, '#ffae00', 3, 95);
           state.bullets.push({
             x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
             dmg, color: '#ff2a55', life: range / 480 + 0.25, pierce: 1,
-            homing: true, speed: spd, isMortar: true, aoe: 95 * area, r: 7, hitSet: new Set()
+            homing: true, speed: spd, isMortar: true, aoe: 95 * area, r: 8, hitSet: new Set()
           });
         }
       } else if (wObj.id === 'fusion_quake' && wObj.timer <= 0) {
@@ -1024,40 +1037,64 @@
           const slotRange = range + ((slot % 2) * 20 - 10), slotOffset = slot * 1.05;
           for (let k = 0; k < projCount; k++) {
             const ang = p.orbitAngle + slotOffset + (k * Math.PI * 2) / projCount;
-            ctx.fillStyle = color; ctx.beginPath();
-            ctx.arc(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 9 * area, 0, Math.PI * 2); ctx.fill();
+            const ox = p.x + Math.cos(ang) * slotRange, oy = p.y + Math.sin(ang) * slotRange;
+            if (wObj.tier === 5) {
+              ctx.strokeStyle = 'rgba(255, 42, 85, 0.35)'; ctx.lineWidth = 5; ctx.beginPath();
+              ctx.arc(p.x, p.y, slotRange, ang - 0.55, ang); ctx.stroke();
+              ctx.fillStyle = 'rgba(255, 42, 85, 0.28)'; ctx.beginPath(); ctx.arc(ox, oy, 14 * area, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ox, oy, 9 * area, 0, Math.PI * 2); ctx.fill();
+            if (wObj.tier === 5) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ox, oy, 3.8 * area, 0, Math.PI * 2); ctx.fill(); }
           }
         } else if (wObj.id === 'saw') {
           const sawCount = 1 + projCount, slotRange = range * 0.85 + (slot % 2) * 16;
+          if (wObj.tier === 5) { ctx.strokeStyle = 'rgba(255, 42, 85, 0.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, slotRange, 0, Math.PI * 2); ctx.stroke(); }
           for (let k = 0; k < sawCount; k++) {
             const ang = p.sawAngle + slot * 0.8 + (k * Math.PI * 2) / sawCount;
-            drawSawBlade(p.x + Math.cos(ang) * slotRange, p.y + Math.sin(ang) * slotRange, 13 * area, -p.sawAngle * 3, color);
+            const sx = p.x + Math.cos(ang) * slotRange, sy = p.y + Math.sin(ang) * slotRange;
+            drawSawBlade(sx, sy, 13 * area, -p.sawAngle * 3, color);
+            if (wObj.tier === 5) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(sx, sy, 4 * area, 0, Math.PI * 2); ctx.fill(); }
           }
         } else if (wObj.id === 'fusion_vortex') {
-          const vortexR = range * area, blades = 5 + projCount;
+          const vortexR = range * area, orbitR = vortexR * 0.78, blades = 5 + projCount;
+          ctx.strokeStyle = 'rgba(255, 42, 85, 0.32)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, 0, Math.PI * 2); ctx.stroke();
           for (let k = 0; k < blades; k++) {
             const ang = p.sawAngle * 1.2 + (k * Math.PI * 2) / blades;
-            drawSawBlade(p.x + Math.cos(ang) * (vortexR * 0.78), p.y + Math.sin(ang) * (vortexR * 0.78), 24 * area, p.sawAngle * 4, '#ff2a55');
+            const bx = p.x + Math.cos(ang) * orbitR, by = p.y + Math.sin(ang) * orbitR;
+            ctx.strokeStyle = 'rgba(255, 42, 85, 0.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(p.x, p.y, orbitR, ang - 0.35, ang); ctx.stroke();
+            drawSawBlade(bx, by, 24 * area, p.sawAngle * 4, '#ff2a55');
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(bx, by, 6 * area, 0, Math.PI * 2); ctx.fill();
           }
         } else if (wObj.id === 'fusion_gyro') {
           const gyroR = Math.min(175, range), beamCount = 2 + (s.bonusProj || 0);
           for (let k = 0; k < beamCount; k++) {
             const ang = p.gyroAngle + (k * Math.PI * 2) / beamCount;
-            ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 7; ctx.beginPath();
-            ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(ang) * gyroR, p.y + Math.sin(ang) * gyroR); ctx.stroke();
+            const gx = p.x + Math.cos(ang) * gyroR, gy = p.y + Math.sin(ang) * gyroR;
+            ctx.fillStyle = 'rgba(255, 42, 85, 0.16)'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, gyroR, ang - 0.42, ang); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(gx, gy); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(gx, gy); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
           }
         } else if (wObj.id === 'fusion_singularity') {
-          ctx.strokeStyle = 'rgba(255, 42, 85, 0.25)'; ctx.lineWidth = 2; ctx.beginPath();
-          ctx.arc(p.x, p.y, Math.min(def.range * 2.0, range * area), 0, Math.PI * 2); ctx.stroke();
+          const singR = Math.min(def.range * 2.0, range * area);
+          ctx.fillStyle = 'rgba(5, 5, 12, 0.45)'; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 42, 85, 0.38)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, singR, 0, Math.PI * 2); ctx.stroke();
+          for (let a = 0; a < 2; a++) {
+            const spin = -p.gyroAngle * 1.4 + a * Math.PI;
+            ctx.strokeStyle = a === 0 ? 'rgba(255, 42, 85, 0.55)' : 'rgba(191, 90, 242, 0.55)'; ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.arc(p.x, p.y, singR * (0.45 + a * 0.25), spin, spin + 1.9); ctx.stroke();
+          }
         }
       }
     }
 
     for (const sl of state.slashes) {
       ctx.save(); ctx.globalAlpha = Math.max(0, sl.life / sl.maxLife);
-      ctx.fillStyle = `${sl.color}33`; ctx.strokeStyle = sl.color; ctx.lineWidth = 5;
+      ctx.fillStyle = `${sl.color}33`; ctx.strokeStyle = sl.color; ctx.lineWidth = sl.color === '#ff2a55' ? 7 : 5;
       ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke();
+      if (sl.color === '#ff2a55') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sl.x, sl.y, sl.r * 0.96, sl.ang - sl.arcHalf, sl.ang + sl.arcHalf); ctx.stroke(); }
+      ctx.restore();
     }
 
     for (const rg of state.rings) {
