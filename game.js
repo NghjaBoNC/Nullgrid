@@ -848,6 +848,7 @@
         const batch = state.waveElapsed < 3 ? 1 : (1 + Math.floor((state.wave - 1) / 5));
         for (let i = 0; i < batch && state.enemies.length < activeCap; i++) spawnEnemy();
       }
+    }
 
     updateWeapons(dt);
 

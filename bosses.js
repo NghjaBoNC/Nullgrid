@@ -453,8 +453,6 @@ function drawBossShape(ctx, e, tSec) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-}
-
   // 5. Thanh máu trực tiếp trên đầu Boss
   const barW = Math.max(108, r * 2.15), barH = 9;
   const bx = e.x - barW / 2, by = cy - 16;
