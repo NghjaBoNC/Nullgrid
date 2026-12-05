@@ -127,6 +127,7 @@ function spawnWaveEnemy(state, x, y, scale, spdMult, uid) {
 }
 
 function updateSpecialEnemyAI(e, best, dx, dy, dist, dt, state, helpers) {
+  if (e.isBoss && typeof updateBossAI === 'function') return updateBossAI(e, best, dx, dy, dist, dt, state, helpers);
   // 1. QUÁI LƯỚT (DASHER)
   if (e.type === 'dasher') {
     if (e.dashState === 'charge') {
@@ -308,6 +309,7 @@ function onEnemyHit(e, state, helpers) {
 }
 
 function onEnemyDeath(e, state, helpers) {
+  if (e.isBoss && typeof handleBossDeath === 'function') { handleBossDeath(e, state, helpers); return; }
   if (e.type === 'bomber') {
     const blastR = e.isElite ? 115 : 88;
     const blastDmg = Math.round(e.dmg * 1.35);
@@ -343,6 +345,7 @@ function onEnemyDeath(e, state, helpers) {
 
 const _baseDrawEnemyShape = (typeof drawEnemyShape === 'function') ? drawEnemyShape : null;
 drawEnemyShape = function(ctx, e, tSec) {
+  if (e.isBoss && typeof drawBossShape === 'function') { drawBossShape(ctx, e, tSec); return; }
   const isFlash = e.flash > 0;
   const col = isFlash ? '#ffffff' : e.color;
   const r = e.r;

@@ -73,7 +73,10 @@ function renderDevModal() {
           <button class="dev-btn" style="border-color:#39ff14;color:#39ff14" onclick="_devState.data+=5000;renderShopAll(_devState);renderDevModal()">+5000 DATA</button>
           <button class="dev-btn" onclick="_devState.data=0;renderShopAll(_devState);renderDevModal()">Reset 0</button>
           <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave+=1;document.getElementById('shopTitle').textContent='WAVE '+_devState.wave+' XONG';renderDevModal()">Wave +1</button>
-          <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave=9;document.getElementById('shopTitle').textContent='WAVE 9 XONG (TIẾP W10)';renderDevModal()">Tới Wave 10</button>
+          <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave=9;document.getElementById('shopTitle').textContent='WAVE 9 XONG (TIẾP W10)';renderDevModal()">Tới Wave 10 (Boss)</button>
+          <button class="dev-btn" style="border-color:#00e5ff;color:#00e5ff" onclick="_devState.wave=19;document.getElementById('shopTitle').textContent='WAVE 19 XONG (TIẾP BOSS W20)';renderDevModal()">Boss W20</button>
+          <button class="dev-btn" style="border-color:#bf5af2;color:#bf5af2" onclick="_devState.wave=29;document.getElementById('shopTitle').textContent='WAVE 29 XONG (TIẾP BOSS W30)';renderDevModal()">Boss W30</button>
+          <button class="dev-btn" style="border-color:#ff1744;color:#ff1744" onclick="_devState.wave=39;document.getElementById('shopTitle').textContent='WAVE 39 XONG (TIẾP BOSS W40)';renderDevModal()">Boss W40</button>
           <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave=14;document.getElementById('shopTitle').textContent='WAVE 14 XONG (TIẾP W15)';renderDevModal()">Tới Wave 15</button>
           <button class="dev-btn" style="border-color:#00e5ff;color:#00e5ff" onclick="_devState.wave=16;document.getElementById('shopTitle').textContent='WAVE 16 XONG (TIẾP W17)';renderDevModal()">Tới Wave 17</button>
           <button class="dev-btn" style="border-color:#e879f9;color:#e879f9" onclick="_devState.wave=21;document.getElementById('shopTitle').textContent='WAVE 21 XONG (TIẾP W22)';renderDevModal()">Tới Wave 22</button>

@@ -439,3 +439,24 @@ html, body {
 #startScreen .sub { font-size: 9px !important; }
 #startScreen .starter-grid { gap: 5px !important; }
 #startScreen .starter-card { padding: 6px 5px !important; }
+
+/* BOSS HUD BAR v1.16 */
+.boss-hud {
+  position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+  width: min(92vw, 420px); z-index: 35; pointer-events: none;
+  background: rgba(8, 10, 22, 0.88); border: 1.5px solid rgba(255, 42, 85, 0.7);
+  border-radius: 8px; padding: 5px 8px; box-shadow: 0 0 16px rgba(255, 42, 85, 0.35);
+}
+.boss-hud-top {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 10.5px; font-weight: 900; letter-spacing: 0.6px; margin-bottom: 4px;
+}
+#bossHudHpText { color: #ffffff; font-family: monospace; }
+.boss-hp-bar {
+  width: 100%; height: 8px; background: rgba(255,255,255,0.1);
+  border-radius: 4px; overflow: hidden;
+}
+#bossHudFill {
+  height: 100%; width: 100%; transition: width 0.08s linear;
+  background: linear-gradient(90deg, #ff2a55, #ffae00);
+}

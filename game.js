@@ -174,6 +174,7 @@
     document.getElementById('gameOverScreen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     dashBtn.classList.remove('hidden');
+    if (typeof initWaveBoss === 'function') initWaveBoss(state, { allocUid: () => nextEnemyUid++, addFloatText });
   }
 
   function triggerTeamGameOver() {
