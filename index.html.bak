@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NULLGRID v0.91</title>
+<link rel="stylesheet" href="style.css?v=1.16">
+<link rel="stylesheet" href="hub.css?v=1.16">
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hud-col">
+    <div class="hp-bar"><div id="hpFill" style="width:100%"></div><div id="hpText">100 / 100</div></div>
+    <div class="exp-bar"><div id="expFill" style="width:0%"></div><div id="expText">LV.1 • 0/14 EXP</div></div>
+    <div class="hud-row">
+      <div class="pill c-lime">DATA: <span id="hudData">0</span></div>
+      <div class="pill c-mag">KILL: <span id="hudKills">0</span></div>
+    </div>
+  </div>
+  <div class="wave-box"><div id="waveLabel">WAVE 1</div><div id="waveTimer">30</div></div>
+  <div class="hud-col right">
+    <div class="pill c-cyan" id="hudSlots">LÕI: 1/6</div>
+    <div class="pill c-amber hidden" id="hudChests">RƯƠNG: 0</div>
+    <div class="pill c-lime hidden" id="hudNet">TEAM: 1P</div>
+  </div>
+</div>
+
+<div id="bossHud" class="boss-hud hidden"><div class="boss-hud-top"><span id="bossHudName">BOSS</span><span id="bossHudHpText">0 / 0</span></div><div class="boss-hp-bar"><div id="bossHudFill"></div></div></div>
+
+<div id="dashBtn" class="hidden"><span>DASH</span><div id="dashDots">⚡⚡</div></div>
+
+<div id="startScreen" class="overlay start-hub">
+  <div class="cyber-header">
+    <div class="sys-badge"><span class="dot-live"></span> SYS.VER 1.16 // 10 CORES • 50 MODS</div>
+    <div class="logo">NULLGRID</div>
+    <div class="sub">SINH TỒN ARENA • HỢP NHẤT VŨ KHÍ • P2P CO-OP</div>
+  </div>
+  <div class="mode-tabs">
+    <button id="modeSoloBtn" class="mode-tab active">ĐƠN ĐẤU (SOLO)</button>
+    <button id="modeMultiBtn" class="mode-tab">ĐỒNG ĐỘI (CO-OP)</button>
+  </div>
+  <div id="multiLobby" class="lobby-box hidden">
+    <div class="lobby-row">
+      <button id="hostRoomBtn" class="cyber-btn green">+ TẠO PHÒNG</button>
+      <div id="roomCodeBox" class="room-code">MÃ: ----</div>
+      <button id="copyCodeBtn" class="cyber-btn amber hidden">COPY</button>
+    </div>
+    <div class="lobby-row">
+      <input id="joinCodeInput" class="code-input" type="tel" maxlength="4" placeholder="NHẬP MÃ 4 SỐ">
+      <button id="joinRoomBtn" class="cyber-btn cyan">KẾT NỐI</button>
+    </div>
+    <div id="lobbyStatus" class="lobby-status">Hỗ trợ tối đa 4 người cùng phòng qua WebRTC P2P.</div>
+    <div id="lobbyPlayers" class="lobby-players"></div>
+  </div>
+  <div class="pilot-bar"><span>PHI CÔNG:</span><input id="pilotNameInput" class="pilot-input" type="text" maxlength="12" placeholder="NHẬP TÊN"></div>
+  <div id="shipGrid" class="ship-grid"></div>
+  <div class="section-label"><span>◢ CHỌN LÕI VŨ KHÍ KHỞI ĐẦU</span><span>5 CẬN CHIẾN • 5 ĐÁNH XA</span></div>
+  <div id="starterList" class="starter-grid"></div>
+  <div class="start-actions">
+    <button id="openGuideBtn" class="cyber-btn amber">CODEX 📖</button>
+    <button id="startBtn" class="btn-main flex-2">KHỞI CHẠY HỆ THỐNG ▶</button>
+  </div>
+</div>
+
+<div id="guideModal" class="overlay hidden">
+  <div class="lobby-box cdx-modal">
+    <h3 style="color:#00f3ff;margin-bottom:8px;font-size:13.5px;letter-spacing:0.8px;">◢ NULLGRID CODEX / WIKI</h3>
+    <div id="codexTabs" class="cdx-tabs"></div>
+    <div id="codexFilters" class="cdx-filters hidden"></div>
+    <div id="codexBody" class="cdx-body"></div>
+    <button id="closeGuideBtn" class="btn-main" style="width:100%;">ĐÓNG CODEX</button>
+  </div>
+</div>
+
+<div id="rewardModal" class="overlay hidden">
+  <div class="reward-box">
+    <div class="reward-top">
+      <span id="rewardStepBadge" class="sys-badge">ƯU TIÊN 1 • TĂNG CẤP</span>
+      <span class="pill c-lime">DATA: <span id="rewardData">0</span></span>
+    </div>
+    <h2 id="rewardTitle" class="reward-title">TĂNG CẤP! CHỌN 1 BUFF CHỈ SỐ</h2>
+    <div id="rewardSub" class="reward-sub">Buff cộng thẳng vào chỉ số cơ bản, không tốn ô Module.</div>
+    <div id="rewardBody" class="reward-body"></div>
+    <div id="rewardActions" class="reward-actions"></div>
+  </div>
+</div>
+
+<div id="shopScreen" class="overlay hidden">
+  <div class="shop-head">
+    <div><h2 id="shopTitle">WAVE 1 XONG</h2><span class="sub-mini">6 PHẨM • GHÉP 2 CÙNG CẤP • KHÓA GIỮ ĐỒ</span></div>
+    <div class="shop-head-right">
+      <button id="shopCodexBtn" class="btn-stat">CODEX 📖</button>
+      <button id="toggleStatsBtn" class="btn-stat">CHỈ SỐ 📊</button>
+      <button id="toggleModsBtn" class="btn-stat">MODULE (<span id="modCount">0</span>)</button>
+      <div class="data-badge">DATA: <span id="shopData">0</span></div>
+    </div>
+  </div>
+  <div id="statsDrawer" class="stats-drawer hidden"></div>
+  <div id="modsDrawer" class="stats-drawer hidden"></div>
+  <div class="section-label">LÕI VŨ KHÍ (TỐI ĐA 6)</div>
+  <div id="weaponSlots" class="weapon-grid"></div>
+  <div id="slotActions" class="slot-actions">
+    <span id="slotInfo">Chạm vào chip vũ khí để ghép phẩm, Fusion hoặc bán.</span>
+    <div class="action-btns">
+      <button id="mergeBtn" class="btn-act merge hidden">GHÉP PHẨM</button>
+      <button id="fusionBtn" class="btn-act fusion hidden">FUSION ĐỎ</button>
+      <button id="sellBtn" class="btn-act sell hidden">BÁN</button>
+    </div>
+  </div>
+  <div id="shopCards" class="shop-cards"></div>
+  <div class="shop-foot">
+    <button id="rerollBtn" class="btn-reroll">ĐỔI (6)</button>
+    <button id="nextWaveBtn" class="btn-main flex-2">WAVE TIẾP ▶</button>
+  </div>
+</div>
+
+<div id="victoryScreen" class="overlay hidden">
+  <div class="logo" style="font-size:30px;color:#ffae00;text-shadow:0 0 18px rgba(255,174,0,0.6);">CHINH PHỤC NULLGRID</div>
+  <div class="sub" id="victoryStats">ĐÃ HẠ OMEGA ARCHITECT • WAVE 50</div>
+  <div style="display:flex;gap:10px;margin-top:12px;">
+    <button class="btn-main" id="victoryContinueBtn">CHƠI TIẾP VÔ TẬN (W51+) ▶</button>
+    <button class="cyber-btn amber" id="victoryHomeBtn">VỀ SẢNH</button>
+  </div>
+</div>
+
+<div id="gameOverScreen" class="overlay hidden">
+  <div class="logo c-red" style="font-size:34px;">SYSTEM CRASH</div>
+  <div class="sub" id="overStats">WAVE: 1 | KILLS: 0</div>
+  <button class="btn-main" id="restartBtn">KHỞI ĐỘNG LẠI</button>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="data.js?v=1.16"></script>
+<script src="ships.js?v=1.16"></script>
+<script src="enemies.js?v=1.16"></script>
+<script src="bosses.js?v=1.16"></script>
+<script src="rewards.js?v=1.16"></script>
+<script src="net.js?v=1.16"></script>
+<script src="shop.js?v=1.16"></script>
+<script src="dev.js?v=1.16"></script>
+<script src="codex.js?v=1.16"></script>
+<script src="game.js?v=1.16"></script>
+</body>
+</html>
