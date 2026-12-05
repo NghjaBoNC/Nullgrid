@@ -221,7 +221,7 @@
       const sx = Math.round(e.x), sy = Math.round(e.y);
       state.shards.push({ sid: nextShardId++, x: sx, y: sy, sx, sy, val: dropVal, ttl: 28, magnetized: false });
     }
-    const chestChance = (e.type === 'tank' || e.type === 'shooter') ? 0.009 : 0.005;
+    const chestChance = e.isElite ? 0.075 : ((e.type === 'tank' || e.type === 'shooter' || e.type === 'slime') ? 0.009 : 0.005);
     if (Math.random() < chestChance && state.chests.length < 18) {
       const _r = Math.random() * 100, tier = _r < 50 ? 0 : _r < 76 ? 1 : _r < 89 ? 2 : _r < 96 ? 3 : _r < 99 ? 4 : 5;
       const cx = Math.round(e.x + 8), cy = Math.round(e.y - 8);
@@ -236,6 +236,7 @@
     if (allowCrit && Math.random() < s.finalCritChance) { isCrit = true; dmg *= Math.min(2.60, s.critDmg || 1.6); }
     dmg = Math.max(1, Math.round(dmg));
     e.hp -= dmg; e.flash = 0.07;
+    if (e.hp > 0 && typeof onEnemyHit === 'function') onEnemyHit(e, state, { spawnParticles, addFloatText });
     addFloatText(e.x, e.y - e.r, isCrit ? `⚡${dmg}` : `${dmg}`, isCrit ? '#ffae00' : color);
 
     if (NET.isActive() && !NET.isHost && e.uid) {
@@ -244,6 +245,7 @@
 
     if (e.hp <= 0 && !e.dead) {
       e.dead = true; state.kills++;
+      if (typeof onEnemyDeath === 'function') onEnemyDeath(e, state, { damagePlayer, spawnParticles, addFloatText, allocUid: () => nextEnemyUid++ });
       spawnParticles(e.x, e.y, e.color, 9, 150);
       spawnLootOnDeath(e);
       if (s.lifestealChance > 0 && Math.random() < s.lifestealChance) {
@@ -608,11 +610,8 @@
       if (Math.hypot(x - p.x, y - p.y) > 580) break;
     }
     const scale = (1 + (state.wave - 1) * 0.28 + Math.pow(Math.max(0, state.wave - 1), 2) * 0.022) * (1 + (teamSize - 1) * 0.45);
-    const spdMult = Math.max(0.4, 1 + (s.enemySpeedMult || 0)), roll = Math.random(), uid = nextEnemyUid++;
-    if (state.wave >= 4 && roll < 0.15) state.enemies.push({ uid, type: 'shooter', x, y, r: 16, hp: Math.round(32 * scale), speed: 80 * spdMult, color: '#ffae00', dmg: Math.round(12 + state.wave * 1.2), val: 2, shootCd: 2.3, flash: 0, thornsCd: 0 });
-    else if (state.wave >= 3 && roll < 0.32) state.enemies.push({ uid, type: 'tank', x, y, r: 22, hp: Math.round(68 * scale), speed: 66 * spdMult, color: '#ff00aa', dmg: Math.round(15 + state.wave * 1.4), val: 2, flash: 0, thornsCd: 0 });
-    else if (state.wave >= 2 && roll < 0.54) state.enemies.push({ uid, type: 'swift', x, y, r: 12, hp: Math.round(16 * scale), speed: 150 * spdMult, color: '#39ff14', dmg: Math.round(9 + state.wave), val: 1, flash: 0, thornsCd: 0 });
-    else state.enemies.push({ uid, type: 'drone', x, y, r: 14, hp: Math.round(20 * scale), speed: (110 + Math.min(50, state.wave * 3.5)) * spdMult, color: '#ff2a55', dmg: Math.round(10 + state.wave), val: 1, flash: 0, thornsCd: 0 });
+    const spdMult = Math.max(0.4, 1 + (s.enemySpeedMult || 0)), uid = nextEnemyUid++;
+    if (typeof spawnWaveEnemy === 'function') { spawnWaveEnemy(state, x, y, scale, spdMult, uid); return; }
   }
 
   function spawnParticles(x, y, color, count, speed) {
@@ -704,7 +703,8 @@
     const e = state.enemies.find(item => item.uid === data.uid);
     if (e && !e.dead) {
       e.hp -= data.dmg; e.flash = 0.07;
-      if (e.hp <= 0) { e.dead = true; state.kills++; spawnLootOnDeath(e); }
+      if (e.hp <= 0) { e.dead = true; state.kills++;
+      if (typeof onEnemyDeath === 'function') onEnemyDeath(e, state, { damagePlayer, spawnParticles, addFloatText, allocUid: () => nextEnemyUid++ }); spawnLootOnDeath(e); }
     }
   });
 
@@ -830,9 +830,9 @@
     if (!NET.isActive() || NET.isHost) {
       spawnTimer -= dt;
       if (spawnTimer <= 0 && state.enemies.length < CONFIG.MAX_ENEMIES) {
-        const baseInt = state.waveElapsed < 4 ? 0.95 : Math.max(0.28, 0.75 - state.wave * 0.032);
+        const baseInt = state.waveElapsed < 3 ? 0.45 : Math.max(0.14, 0.42 - state.wave * 0.015);
         spawnTimer = baseInt / s.finalEnemyCountMult;
-        const batch = state.waveElapsed < 4 ? 1 : (1 + Math.floor(state.wave / 5));
+        const batch = state.waveElapsed < 3 ? 2 : (2 + Math.floor(state.wave / 3));
         for (let i = 0; i < batch; i++) spawnEnemy();
       }
     }
@@ -881,7 +881,8 @@
           if (d < bestD) { bestD = d; best = targets[k]; }
         }
         const dx = best.x - e.x, dy = best.y - e.y, dist = bestD || 1;
-        if (e.type === 'shooter' && dist < 330) {
+        if (typeof updateSpecialEnemyAI === 'function' && updateSpecialEnemyAI(e, best, dx, dy, dist, dt, state)) {}
+        else if (e.type === 'shooter' && dist < 330) {
           if ((e.shootCd -= dt) <= 0) {
             e.shootCd = 2.4;
             state.enemyBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 230, vy: (dy / dist) * 230, dmg: e.dmg, life: 2.5 });
