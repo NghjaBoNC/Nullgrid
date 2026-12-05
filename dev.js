@@ -75,6 +75,10 @@ function renderDevModal() {
           <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave+=1;document.getElementById('shopTitle').textContent='WAVE '+_devState.wave+' XONG';renderDevModal()">Wave +1</button>
           <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave=9;document.getElementById('shopTitle').textContent='WAVE 9 XONG (TIẾP W10)';renderDevModal()">Tới Wave 10</button>
           <button class="dev-btn" style="border-color:#00f3ff;color:#00f3ff" onclick="_devState.wave=14;document.getElementById('shopTitle').textContent='WAVE 14 XONG (TIẾP W15)';renderDevModal()">Tới Wave 15</button>
+          <button class="dev-btn" style="border-color:#00e5ff;color:#00e5ff" onclick="_devState.wave=16;document.getElementById('shopTitle').textContent='WAVE 16 XONG (TIẾP W17)';renderDevModal()">Tới Wave 17</button>
+          <button class="dev-btn" style="border-color:#e879f9;color:#e879f9" onclick="_devState.wave=21;document.getElementById('shopTitle').textContent='WAVE 21 XONG (TIẾP W22)';renderDevModal()">Tới Wave 22</button>
+          <button class="dev-btn" style="border-color:#ff1744;color:#ff1744" onclick="_devState.wave=27;document.getElementById('shopTitle').textContent='WAVE 27 XONG (TIẾP W28)';renderDevModal()">Tới Wave 28</button>
+          <button class="dev-btn" style="border-color:#ffae00;color:#ffae00" onclick="_devState.wave=49;document.getElementById('shopTitle').textContent='WAVE 49 XONG (TIẾP W50)';renderDevModal()">Tới Wave 50</button>
           <button class="dev-btn" style="border-color:#ffae00;color:#ffae00" onclick="_devState.pendingLevelUps=(_devState.pendingLevelUps||0)+1;document.getElementById('devModal').classList.add('hidden');if(typeof beginPostWaveFlow==='function')beginPostWaveFlow(_devState)">+1 Buff Lên Cấp</button>
         </div>
       </div>

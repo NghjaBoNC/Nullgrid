@@ -156,7 +156,7 @@
     p.maxDash = s.finalMaxDash;
     p.downed = false; p.reviveProg = 0;
     p.hp = Math.min(p.maxHp, Math.max(Math.round(p.maxHp * 0.5), p.hp + Math.round(p.maxHp * 0.12)));
-    p.dashCharges = p.maxDash; p.dashActive = 0; p.invuln = 0.9;
+    p.dashCharges = p.maxDash; p.dashActive = 0; p.invuln = 0.9; p.curseTimer = 0; p.curseStacks = 0;
 
     for (const id in NET.peers) {
       NET.peers[id].downed = false; NET.peers[id].reviveProg = 0;
@@ -881,7 +881,7 @@
           if (d < bestD) { bestD = d; best = targets[k]; }
         }
         const dx = best.x - e.x, dy = best.y - e.y, dist = bestD || 1;
-        if (typeof updateSpecialEnemyAI === 'function' && updateSpecialEnemyAI(e, best, dx, dy, dist, dt, state)) {}
+        if (typeof updateSpecialEnemyAI === 'function' && updateSpecialEnemyAI(e, best, dx, dy, dist, dt, state, { damagePlayer, spawnParticles, addFloatText, allocUid: () => nextEnemyUid++ })) {}
         else if (e.type === 'shooter' && dist < 330) {
           if ((e.shootCd -= dt) <= 0) {
             e.shootCd = 2.4;
@@ -897,11 +897,13 @@
     }
 
     if (typeof separateEnemies === 'function') separateEnemies(state.enemies, CONFIG.ARENA_SIZE);
+    if (typeof tickPlayerCurse === 'function') tickPlayerCurse(state, dt);
     for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
       const eb = state.enemyBullets[i];
       eb.x += eb.vx * dt; eb.y += eb.vy * dt; eb.life -= dt;
       if (eb.life <= 0) { state.enemyBullets.splice(i, 1); continue; }
       if (!p.downed && Math.hypot(eb.x - p.x, eb.y - p.y) < p.r + 5) {
+        if (eb.isCurse && typeof applyPlayerCurse === 'function') applyPlayerCurse(state, { addFloatText, spawnParticles });
         damagePlayer(eb.dmg); state.enemyBullets.splice(i, 1);
         if (state.mode === 'over') return;
       }
@@ -1229,6 +1231,7 @@
       const _flashW = (p.invuln > 0 && Math.floor(p.invuln * 20) % 2);
       if (typeof drawSpaceship === 'function') {
         drawSpaceship(ctx, p.x, p.y, p.r, p.angle ?? -Math.PI / 2, state.shipId || 'viper', _flashW ? '#ffffff' : pCol, Math.hypot(p.vx, p.vy) > 10, _nowSec);
+        if (typeof drawPlayerCurse === 'function') drawPlayerCurse(ctx, p, _nowSec);
       } else {
         ctx.fillStyle = _flashW ? '#ffffff' : pCol; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
       }
