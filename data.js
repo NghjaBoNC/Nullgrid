@@ -16,17 +16,17 @@ const TIERS = [
 
 const WEAPONS = {
   // === 5 VŨ KHÍ CẬN CHIẾN (MELEE) ===
-  orbital:   { name: 'Quỹ Đạo',      isMelee: true,  dmg: 14, cd: 0.22, range: 95,  area: 1.0, baseCost: 14, desc: 'Hạt plasma quay quanh lõi, chém liên tục quái áp sát.' },
-  shockwave: { name: 'Xung Kích',    isMelee: true,  dmg: 22, cd: 1.55, range: 135, area: 1.0, baseCost: 15, desc: 'Phát sóng tròn quanh người, đẩy lùi và nổ lan diện rộng.' },
-  blade:     { name: 'Kiếm Pha Lê',  isMelee: true,  dmg: 26, cd: 0.85, range: 145, area: 1.0, baseCost: 15, desc: 'Quét vòng cung năng lượng cực rộng trước mặt, chém gục đám đông.' },
-  saw:       { name: 'Cưa Xung Từ',  isMelee: true,  dmg: 9,  cd: 0.16, range: 115, area: 1.0, baseCost: 16, desc: 'Lưỡi cưa xoay nghiền đa hit siêu tốc quanh người, cực hợp hút máu.' },
-  spear:     { name: 'Thương Điện',  isMelee: true,  dmg: 28, cd: 0.95, range: 215, area: 1.0, baseCost: 15, desc: 'Đâm mũi thương năng lượng xuyên thẳng hàng quái cự ly gần-trung.' },
+  orbital:   { name: 'Quỹ Đạo',      isMelee: true,  dmg: 11, cd: 0.30, range: 86,  area: 1.0, baseCost: 14, desc: 'Hạt plasma quay quanh lõi, chém liên tục quái áp sát.' },
+  shockwave: { name: 'Xung Kích',    isMelee: true,  dmg: 18, cd: 1.75, range: 114, area: 1.0, baseCost: 15, desc: 'Phát sóng tròn quanh người, đẩy lùi và nổ lan diện rộng.' },
+  blade:     { name: 'Kiếm Pha Lê',  isMelee: true,  dmg: 21, cd: 0.98, range: 122, area: 1.0, baseCost: 15, desc: 'Quét vòng cung năng lượng cực rộng trước mặt, chém gục đám đông.' },
+  saw:       { name: 'Cưa Xung Từ',  isMelee: true,  dmg: 7,  cd: 0.24, range: 98, area: 1.0, baseCost: 16, desc: 'Lưỡi cưa xoay nghiền đa hit siêu tốc quanh người, cực hợp hút máu.' },
+  spear:     { name: 'Thương Điện',  isMelee: true,  dmg: 26, cd: 1.00, range: 205, area: 1.0, baseCost: 15, desc: 'Đâm mũi thương năng lượng xuyên thẳng hàng quái cự ly gần-trung.' },
 
   // === 5 VŨ KHÍ ĐÁNH XA (RANGED) ===
-  laser:     { name: 'Laser',        isMelee: false, dmg: 19, cd: 1.05, range: 430, area: 1.0, baseCost: 15, desc: 'Bắn tia laser xuyên thấu mọi mục tiêu trên đường thẳng.' },
+  laser:     { name: 'Laser',        isMelee: false, dmg: 17, cd: 1.18, range: 410, area: 1.0, baseCost: 15, desc: 'Bắn tia laser xuyên thấu mọi mục tiêu trên đường thẳng.' },
   pulse:     { name: 'Đạn Xung',     isMelee: false, dmg: 11, cd: 0.34, range: 460, area: 1.0, baseCost: 14, desc: 'Bắn đạn năng lượng tốc độ cao, tỉa mục tiêu cực nhanh.' },
-  arc:       { name: 'Hồ Quang',     isMelee: false, dmg: 15, cd: 0.92, range: 360, area: 1.0, baseCost: 16, desc: 'Giật sét mục tiêu gần nhất và nảy sang 3 quái lân cận.' },
-  mortar:    { name: 'Pháo Plasma',  isMelee: false, dmg: 30, cd: 1.65, range: 520, area: 1.0, baseCost: 17, desc: 'Bắn cầu plasma nổ lan diện rộng vào cụm quái đông từ xa.' },
+  arc:       { name: 'Hồ Quang',     isMelee: false, dmg: 13, cd: 1.05, range: 340, area: 1.0, baseCost: 16, desc: 'Giật sét mục tiêu gần nhất và nảy sang 3 quái lân cận.' },
+  mortar:    { name: 'Pháo Plasma',  isMelee: false, dmg: 25, cd: 1.85, range: 490, area: 1.0, baseCost: 17, desc: 'Bắn cầu plasma nổ lan diện rộng vào cụm quái đông từ xa.' },
   seeker:    { name: 'Tên Lửa Mini', isMelee: false, dmg: 13, cd: 0.68, range: 580, area: 1.0, baseCost: 16, desc: 'Phóng loạt tên lửa tự tìm mục tiêu tầm siêu xa, rỉa quái cực chuẩn.' },
 
   // === 7 VŨ KHÍ FUSION ĐỎ (2 CHIP VÀNG) ===

@@ -1,9 +1,9 @@
 const BOSS_DEFS = {
-  10: { id: 'boss_warden',   name: 'CORE WARDEN',         color: '#00f3ff', r: 44, speed: 74,  hpBase: 5400,  dmgBase: 44 },
-  20: { id: 'boss_hivemind', name: 'HIVEMIND NEXUS',      color: '#00e5ff', r: 48, speed: 62,  hpBase: 12200, dmgBase: 64 },
-  30: { id: 'boss_archon',   name: 'VOID ARCHON',         color: '#bf5af2', r: 46, speed: 78,  hpBase: 21800, dmgBase: 86 },
-  40: { id: 'boss_reaper',   name: 'CRIMSON EXECUTIONER', color: '#ff1744', r: 48, speed: 84,  hpBase: 34200, dmgBase: 110 },
-  50: { id: 'boss_omega',    name: 'OMEGA ARCHITECT',     color: '#ffae00', r: 54, speed: 72,  hpBase: 54000, dmgBase: 138 }
+  10: { id: 'boss_warden',   name: 'CORE WARDEN',         color: '#00f3ff', r: 64, speed: 74,  hpBase: 5400,  dmgBase: 44 },
+  20: { id: 'boss_hivemind', name: 'HIVEMIND NEXUS',      color: '#00e5ff', r: 70, speed: 62,  hpBase: 12200, dmgBase: 64 },
+  30: { id: 'boss_archon',   name: 'VOID ARCHON',         color: '#bf5af2', r: 67, speed: 78,  hpBase: 21800, dmgBase: 86 },
+  40: { id: 'boss_reaper',   name: 'CRIMSON EXECUTIONER', color: '#ff1744', r: 70, speed: 84,  hpBase: 34200, dmgBase: 110 },
+  50: { id: 'boss_omega',    name: 'OMEGA ARCHITECT',     color: '#ffae00', r: 78, speed: 72,  hpBase: 54000, dmgBase: 138 }
 };
 
 function createBossEntity(state, uid, forceElite) {
@@ -452,6 +452,61 @@ function drawBossShape(ctx, e, tSec) {
   ctx.lineTo(e.x + 11, cy + 6);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+}
+
+  // 5. Thanh máu trực tiếp trên đầu Boss
+  const barW = Math.max(108, r * 2.15), barH = 9;
+  const bx = e.x - barW / 2, by = cy - 16;
+  const hpPct = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+  ctx.save();
+  ctx.fillStyle = 'rgba(5, 7, 16, 0.88)';
+  ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+  ctx.fillStyle = e.isElite ? '#ffae00' : (e.color || '#ff2a55');
+  ctx.fillRect(bx, by, barW * hpPct, barH);
+  if (e.bossId === 'boss_omega') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx + barW * 0.5 - 1, by, 2, barH);
+  }
+  ctx.strokeStyle = e.isElite ? '#ffae00' : 'rgba(255, 255, 255, 0.75)';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
+  ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${Math.max(0, Math.ceil(e.hp))}`, e.x, by - 4);
+  ctx.restore();
+}
+
+function drawBossOffscreenIndicator(ctx, state, W, H) {
+  if (!state || !state.enemies || !state.player) return;
+  const boss = state.enemies.find(e => !e.dead && e.isBoss);
+  if (!boss) return;
+  const p = state.player, zoom = (typeof CONFIG !== 'undefined' && CONFIG.CAM_ZOOM) ? CONFIG.CAM_ZOOM : 0.72;
+  const sx = W / 2 + (boss.x - p.x) * zoom;
+  const sy = H / 2 + (boss.y - p.y) * zoom;
+  const pad = 34;
+  if (sx >= pad && sx <= W - pad && sy >= pad && sy <= H - pad) return;
+  const cx = W / 2, cy = H / 2;
+  const dx = sx - cx, dy = sy - cy;
+  const ang = Math.atan2(dy, dx);
+  const tx = dx !== 0 ? ((dx > 0 ? (W - pad - cx) : (pad - cx)) / dx) : 1e9;
+  const ty = dy !== 0 ? ((dy > 0 ? (H - pad - cy) : (pad - cy)) / dy) : 1e9;
+  const t = Math.min(Math.abs(tx), Math.abs(ty));
+  const ix = cx + dx * t, iy = cy + dy * t;
+  const col = boss.isElite ? '#ffae00' : '#ff2a55';
+  const pulse = 1 + 0.14 * Math.sin(performance.now() * 0.012);
+  ctx.save();
+  ctx.translate(ix, iy);
+  ctx.save(); ctx.rotate(ang); ctx.scale(pulse, pulse);
+  ctx.fillStyle = col; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(15, 0); ctx.lineTo(-10, -10); ctx.lineTo(-5, 0); ctx.lineTo(-10, 10);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  const distM = Math.round(Math.hypot(boss.x - p.x, boss.y - p.y) / 10);
+  ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = col;
+  ctx.fillText(`BOSS ${distM}m`, 0, dy > 0 ? -14 : 21);
   ctx.restore();
 }
 
