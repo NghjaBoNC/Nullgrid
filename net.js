@@ -73,6 +73,11 @@ const NET = (() => {
         if (msg.yourColor) api.myColor = msg.yourColor;
         updateLobbyUI(); return;
       }
+      if (msg.type === '_hello' && api.isHost && api.peers[conn.peer]) {
+        if (msg.name) api.peers[conn.peer].name = String(msg.name).trim().slice(0, 12) || api.peers[conn.peer].name;
+        if (msg.ship) api.peers[conn.peer].ship = msg.ship;
+        api.broadcast('_peers', { peers: api.peers }); updateLobbyUI(); return;
+      }
       if (msg.type === '_peers') { api.peers = msg.peers || {}; updateLobbyUI(); return; }
       if (handlers[msg.type]) handlers[msg.type](msg.data, conn.peer);
     });
@@ -133,7 +138,9 @@ const NET = (() => {
     peer = new Peer('nullgrid-' + code, { config: ICE_CFG });
     peer.on('open', id => {
       api.myId = id;
-      api.peers[id] = { id, name: 'P1 (HOST)', color: COLORS[0], x: 800, y: 800, vx: 0, vy: 0, hp: 100, maxHp: 100, downed: false, reviveProg: 0, ready: false };
+      const _pName = (typeof getPilotName === 'function') ? getPilotName() : 'P1';
+      const _pShip = (typeof getSelectedShipId === 'function') ? getSelectedShipId() : 'viper';
+      api.peers[id] = { id, name: _pName, ship: _pShip, color: COLORS[0], x: 800, y: 800, vx: 0, vy: 0, hp: 100, maxHp: 100, downed: false, reviveProg: 0, ready: false };
       setStatus(`Phòng ${code} sẵn sàng! Gửi mã cho đồng đội.`, '#39ff14');
       updateLobbyUI(); startHeartbeat();
     });
@@ -169,6 +176,9 @@ const NET = (() => {
       conn.on('open', () => {
         conns[conn.peer] = conn;
         bindConnEvents(conn);
+        const _cName = (typeof getPilotName === 'function') ? getPilotName() : 'PLAYER';
+        const _cShip = (typeof getSelectedShipId === 'function') ? getSelectedShipId() : 'viper';
+        try { conn.send({ type: '_hello', name: _cName, ship: _cShip }); } catch (_) {}
         setStatus(`Đã vào phòng ${code}! Chờ Host bắt đầu...`, '#39ff14');
         startHeartbeat();
       });

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>NULLGRID v0.91</title>
-<link rel="stylesheet" href="style.css?v=1.12">
-<link rel="stylesheet" href="hub.css?v=1.12">
+<link rel="stylesheet" href="style.css?v=1.13">
+<link rel="stylesheet" href="hub.css?v=1.13">
 </head>
 <body>
 <canvas id="gameCanvas"></canvas>
@@ -31,7 +31,7 @@
 
 <div id="startScreen" class="overlay start-hub">
   <div class="cyber-header">
-    <div class="sys-badge"><span class="dot-live"></span> SYS.VER 1.12 // 10 CORES • 50 MODS</div>
+    <div class="sys-badge"><span class="dot-live"></span> SYS.VER 1.13 // 10 CORES • 50 MODS</div>
     <div class="logo">NULLGRID</div>
     <div class="sub">SINH TỒN ARENA • HỢP NHẤT VŨ KHÍ • P2P CO-OP</div>
   </div>
@@ -52,6 +52,8 @@
     <div id="lobbyStatus" class="lobby-status">Hỗ trợ tối đa 4 người cùng phòng qua WebRTC P2P.</div>
     <div id="lobbyPlayers" class="lobby-players"></div>
   </div>
+  <div class="pilot-bar"><span>PHI CÔNG:</span><input id="pilotNameInput" class="pilot-input" type="text" maxlength="12" placeholder="NHẬP TÊN"></div>
+  <div id="shipGrid" class="ship-grid"></div>
   <div class="section-label"><span>◢ CHỌN LÕI VŨ KHÍ KHỞI ĐẦU</span><span>5 CẬN CHIẾN • 5 ĐÁNH XA</span></div>
   <div id="starterList" class="starter-grid"></div>
   <div class="start-actions">
@@ -119,12 +121,13 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="data.js?v=1.12"></script>
-<script src="rewards.js?v=1.12"></script>
-<script src="net.js?v=1.12"></script>
-<script src="shop.js?v=1.12"></script>
-<script src="dev.js?v=1.12"></script>
-<script src="codex.js?v=1.12"></script>
-<script src="game.js?v=1.12"></script>
+<script src="data.js?v=1.13"></script>
+<script src="ships.js?v=1.13"></script>
+<script src="rewards.js?v=1.13"></script>
+<script src="net.js?v=1.13"></script>
+<script src="shop.js?v=1.13"></script>
+<script src="dev.js?v=1.13"></script>
+<script src="codex.js?v=1.13"></script>
+<script src="game.js?v=1.13"></script>
 </body>
 </html>

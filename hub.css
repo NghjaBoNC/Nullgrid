@@ -404,3 +404,26 @@ html, body {
 }
 .mod-drawer-top { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; margin-bottom: 2px; }
 .mod-drawer-desc { font-size: 9px; color: #9ab0d6; line-height: 1.25; }
+
+/* PILOT NAME & 4 SPACESHIPS SELECTOR v1.13 */
+.cyber-header { padding: 4px 0 2px !important; }
+.pilot-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: rgba(10, 16, 32, 0.9); border: 1px solid rgba(0, 243, 255, 0.25);
+  border-radius: 7px; padding: 4px 8px; font-size: 10px; font-weight: 900; color: #00f3ff;
+}
+.pilot-input {
+  flex: 1; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px; padding: 4px 8px; color: #ffffff; font-family: monospace;
+  font-size: 11px; font-weight: 900; text-align: right; outline: none;
+}
+.pilot-input:focus { border-color: #00f3ff; }
+.ship-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.ship-card {
+  background: rgba(11, 17, 34, 0.92); border: 1.5px solid rgba(255,255,255,0.14);
+  border-radius: 7px; padding: 4px 3px; text-align: center; cursor: pointer;
+}
+.ship-card.active { background: rgba(0, 243, 255, 0.12); box-shadow: 0 0 12px rgba(0, 243, 255, 0.22); }
+.ship-ico { display: block; margin: 0 auto; }
+.ship-name { font-size: 9.5px; font-weight: 900; letter-spacing: 0.4px; }
+.ship-desc { font-size: 8px; color: #9ab0d6; line-height: 1.15; margin-top: 1px; }
