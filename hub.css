@@ -427,3 +427,15 @@ html, body {
 .ship-ico { display: block; margin: 0 auto; }
 .ship-name { font-size: 9.5px; font-weight: 900; letter-spacing: 0.4px; }
 .ship-desc { font-size: 8px; color: #9ab0d6; line-height: 1.15; margin-top: 1px; }
+
+/* LOBBY FIT-1-SCREEN HOTFIX v1.13b */
+#startScreen {
+  justify-content: space-between !important;
+  padding: 8px 10px !important;
+  gap: 5px !important;
+}
+#startScreen > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+#startScreen .logo { font-size: 26px !important; line-height: 1.05 !important; }
+#startScreen .sub { font-size: 9px !important; }
+#startScreen .starter-grid { gap: 5px !important; }
+#startScreen .starter-card { padding: 6px 5px !important; }

@@ -216,13 +216,13 @@ function initShipLobbyUI() {
   const curId = getSelectedShipId();
   grid.innerHTML = SHIPS.map(sh => `
     <div class="ship-card ${sh.id === curId ? 'active' : ''}" data-ship="${sh.id}" style="border-color:${sh.id === curId ? sh.color : 'rgba(255,255,255,0.14)'}">
-      <canvas class="ship-ico" width="44" height="32" data-ship-cv="${sh.id}" data-ship-col="${sh.color}"></canvas>
+      <canvas class="ship-ico" width="132" height="96" style="width:44px;height:32px" data-ship-cv="${sh.id}" data-ship-col="${sh.color}"></canvas>
       <div class="ship-name" style="color:${sh.color}">${sh.name}</div>
       <div class="ship-desc">${sh.desc}</div>
     </div>
   `).join('');
   grid.querySelectorAll('canvas[data-ship-cv]').forEach(cv => {
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d'); c.scale(3, 3);
     drawSpaceship(c, 22, 16, 11, 0, cv.dataset.shipCv, cv.dataset.shipCol, true, 0.5);
   });
   grid.querySelectorAll('.ship-card').forEach(card => {
